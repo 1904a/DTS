@@ -1,0 +1,54 @@
+{
+  "domain": "general",
+  "display_name": "General",
+  "version": "1.3",
+  "dimensions": [
+    {
+      "criterion_id": "G",
+      "criterion_name": "Governance – Quản trị dữ liệu",
+      "source_weight": 25,
+      "rules": [
+        "G.owner_name",
+        "G.ownership_confirmation",
+        "G.dataset_title",
+        "G.data_dictionary"
+      ]
+    },
+    {
+      "criterion_id": "L",
+      "criterion_name": "Lineage – Truy xuất nguồn gốc",
+      "source_weight": 20,
+      "rules": [
+        "L.upstream_source",
+        "L.source_verified",
+        "L.dataset_version",
+        "L.transformation_history",
+        "L.input_output_mapping"
+      ]
+    },
+    {
+      "criterion_id": "Q",
+      "criterion_name": "Quality – Chất lượng dữ liệu",
+      "source_weight": 30,
+      "rules": [
+        "Q.missing_ratio",
+        "Q.duplicate_ratio",
+        "Q.schema_error_ratio",
+        "Q.type_consistency_ratio",
+        "Q.structural_error_ratio"
+      ]
+    },
+    {
+      "criterion_id": "C",
+      "criterion_name": "Compliance – Tuân thủ",
+      "source_weight": 25,
+      "rules": [
+        "C.pii_protection",
+        "C.security_audit_evidence",
+        "C.access_policy",
+        "C.authorization_evidence",
+        "C.usage_license"
+      ]
+    }
+  ]
+}

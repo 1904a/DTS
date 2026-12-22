@@ -1,0 +1,53 @@
+{
+  "domain": "healthcare",
+  "display_name": "Y tế",
+  "version": "1.0",
+  "dimensions": [
+    {
+      "criterion_id": "H1",
+      "criterion_name": "Correctness",
+      "source_weight": 26.4,
+      "rules": [
+        "H1.schema_errors",
+        "H1.data_type_representation",
+        "H1.minimum",
+        "H1.maximum",
+        "H1.categorical_distribution",
+        "H1.precision"
+      ]
+    },
+    {
+      "criterion_id": "H2",
+      "criterion_name": "Completeness",
+      "source_weight": 25.4,
+      "rules": [
+        "H2.dataset_metadata.missing_values",
+        "H2.column_metadata[].missing_values",
+        "H2.row_is_null_ratio",
+        "H2.expected_row_count"
+      ]
+    },
+    {
+      "criterion_id": "H3",
+      "criterion_name": "Operability",
+      "source_weight": 25.1,
+      "rules": [
+        "H3.file_format",
+        "H3.encoding",
+        "H3.column_names",
+        "H3.column_types",
+        "H3.structural_errors"
+      ]
+    },
+    {
+      "criterion_id": "H4",
+      "criterion_name": "Timeliness",
+      "source_weight": 23.1,
+      "rules": [
+        "H4.data_age_days",
+        "H4.time_gap_count",
+        "H4.inferred_frequency"
+      ]
+    }
+  ]
+}

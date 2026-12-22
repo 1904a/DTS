@@ -1,0 +1,6 @@
+-r requirements.txt
+# Synthetic fixtures and automated acceptance tests
+pytest==9.2.0
+Faker==40.83.0
+xlwt==1.3.0
+

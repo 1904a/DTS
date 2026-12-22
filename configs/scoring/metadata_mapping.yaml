@@ -1,0 +1,42 @@
+version: '1.0'
+aliases:
+  missing_count:
+  - quality.missing_count.value
+  - missing_count
+  null_count:
+  - quality.null_count.value
+  - null_count
+  duplicate_count:
+  - quality.duplicate_row_count.value
+  - duplicate_row_count
+  - duplicate_count
+  invalid_count:
+  - quality.invalid_count.value
+  row_count:
+  - row_count
+  column_count:
+  - column_count
+  filename:
+  - file.table_origin
+  - file.original_name
+  - file.file_name
+  - original_name
+  size_bytes:
+  - file.file_size
+  - file_size_bytes
+  file_format:
+  - file.excel_format
+  - file.file_format
+  checksum:
+  - file.component_file_hash
+  - file.file_hash
+  file_encoding:
+  - file.encoding
+  inferred_schema:
+  - schema
+  column_names:
+  - column_names
+  reported_missing_ratio:
+  - quality.missing_ratio.value
+  - missing_ratio
+  - missing_rate

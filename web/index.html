@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="dts-token" content="__LOCAL_TOKEN__">
+  <title>DTS · Xử lý dữ liệu</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="top"><div class="mark" aria-hidden="true">D</div><strong>DTS</strong><span>Workspace cục bộ</span></div></header>
+  <main>
+    <section class="intro">
+      <div class="heading intro-heading">
+        <h1>Import Dataset</h1>
+        <button class="secondary" id="history-open" type="button">Lịch sử xử lý</button>
+      </div>
+      <p>Chọn các tệp nguồn để kiểm tra dữ liệu và tạo bản Silver.</p>
+    </section>
+    <section id="uploader" class="panel">
+      <label id="dropzone" for="files">
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <strong>Chọn hoặc kéo thả tệp</strong>
+        <span>CSV, TSV, Excel, JSON, NDJSON, Parquet hoặc ZIP</span>
+        <span class="button">Browse Files</span>
+      </label>
+      <input id="files" type="file" multiple class="visually-hidden" accept=".csv,.tsv,.xls,.xlsx,.json,.ndjson,.jsonl,.parquet,.zip">
+      <div id="file-queue" aria-label="Danh sách tệp đã chọn" class="queue"></div>
+      <div id="folder-import" class="folder-import" hidden>
+        <label for="folder-path">Import thư mục được phép</label>
+        <input id="folder-path" type="text" placeholder="Đường dẫn thư mục trên máy này">
+      </div>
+      <label id="domain-picker" class="select-label" hidden>
+        Lĩnh vực chấm điểm
+        <select id="scoring-domain">
+          <option value="auto">Tự động</option>
+        </select>
+      </label>
+      <div class="heading import-actions">
+        <button class="button" id="start" type="button" disabled>Start Processing</button>
+        <p id="queue-note" class="muted" role="status"></p>
+      </div>
+      <div id="progress-area" hidden>
+        <div class="progress-label"><span id="status" role="status"></span><span id="percentage"></span></div>
+        <progress id="progress" max="100" value="0"></progress>
+      </div>
+    </section>
+    <section id="results" aria-label="Kết quả xử lý" hidden></section>
+  </main>
+</body>
+</html>
+

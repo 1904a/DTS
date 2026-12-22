@@ -1,0 +1,66 @@
+{
+  "domain": "finance",
+  "display_name": "Tài chính",
+  "version": "1.1",
+  "dimensions": [
+    {
+      "criterion_id": "B1",
+      "criterion_name": "Integrity – Tính toàn vẹn, đầy đủ",
+      "source_weight": 22.9,
+      "rules": [
+        "B1.missing_values",
+        "B1.primary_key_integrity",
+        "B1.referential_integrity"
+      ]
+    },
+    {
+      "criterion_id": "B2",
+      "criterion_name": "Accuracy – Tính chính xác",
+      "source_weight": 13.3,
+      "rules": [
+        "B2.minimum",
+        "B2.maximum",
+        "B2.precision",
+        "B2.categorical_distribution"
+      ]
+    },
+    {
+      "criterion_id": "B3",
+      "criterion_name": "Timeliness – Tính kịp thời",
+      "source_weight": 36.4,
+      "rules": [
+        "B3.data_age_days",
+        "B3.time_gap_count",
+        "B3.expected_update_frequency"
+      ]
+    },
+    {
+      "criterion_id": "B4",
+      "criterion_name": "Consistency – Tính nhất quán",
+      "source_weight": 8.4,
+      "rules": [
+        "B4.schema_errors",
+        "B4.type_consistency_ratio"
+      ]
+    },
+    {
+      "criterion_id": "B5",
+      "criterion_name": "Uniqueness – Tính duy nhất",
+      "source_weight": 8.4,
+      "rules": [
+        "B5.duplicate_row_count",
+        "B5.unique_ratio"
+      ]
+    },
+    {
+      "criterion_id": "B6",
+      "criterion_name": "Compliance – Tuân thủ định dạng",
+      "source_weight": 10.6,
+      "rules": [
+        "B6.field_formats",
+        "B6.structural_errors",
+        "B6.encoding"
+      ]
+    }
+  ]
+}

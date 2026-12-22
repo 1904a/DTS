@@ -1,0 +1,36 @@
+version: "4.2"
+metadata_version: "2"
+import:
+  allowed_folders: []
+limits:
+  input_bytes: 5368709120
+  archive_bytes: 10737418240
+  archive_members: 200
+  archive_ratio: 200
+  excel_bytes: 268435456
+  field_chars: 16777216
+  batch_rows: 4096
+  batch_bytes: 33554432
+  memory: 512MB
+  spill: 24GB
+  threads: 2
+  sample_rows: 5000
+  frequency_limit: 10
+  relationship_pairs: 100
+  max_columns: 1000
+inference:
+  header: auto
+  ambiguous_header: present
+  encodings: [cp1252, cp1258]
+  type_confidence: 0.98
+  categorical_ratio: 0.15
+  categorical_max: 50
+  date_formats: ["%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y"]
+  datetime_formats: ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f"]
+  boolean_true: ["true", "yes"]
+  boolean_false: ["false", "no"]
+relationships:
+  matching_ratio: 0.8
+  possible_ratio: 0.5
+  name_similarity: 0.5
+

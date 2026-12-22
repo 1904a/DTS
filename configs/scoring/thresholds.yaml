@@ -1,0 +1,35 @@
+version: '1.0'
+age_days:
+  - {max: 365, score: 100}
+  - {max: 1095, score: 50}
+  - {max: null, score: 0}
+delay_days:
+  - {max: 0, score: 100}
+  - {max: null, score: 0}
+future_tolerance_days: 0
+column_names:
+  reject_placeholders: true
+  placeholder_pattern: '^(column|unnamed)[ _-]*[0-9]+$'
+classifier:
+  min_confidence: 0.8
+  minimum_margin: 0.14
+  min_matches: 3
+  min_feature_types: 2
+  keywords:
+    healthcare: [patient, diagnosis, treatment, hospital, prescription, icd, 'bệnh nhân', 'chẩn đoán', 'bệnh viện', 'đơn thuốc']
+    finance: [transaction, balance, account, credit, debit, interest, ledger, 'giao dịch', 'tài khoản', 'số dư', 'lãi suất']
+formats:
+  phone: '^[+]?[0-9][0-9 .()-]{5,18}[0-9]$'
+  postal_code: '^[0-9A-Za-z][0-9A-Za-z -]{1,10}[0-9A-Za-z]$'
+  uuid: '(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  email: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
+  url: '^(https?|ftp)://[^\s/]+(?:/[^\s]*)?$'
+  date: '%Y-%m-%d'
+  datetime: '%Y-%m-%dT%H:%M:%S%.f'
+sensitive_semantics: [Full Name, Email, Phone Number, Address, Date of Birth, Identifier, Health Data]
+blockers:
+  empty_dataset: true
+  unreadable_dataset: true
+  primary_key: true
+  checksum: true
+  mandatory_constraint: true

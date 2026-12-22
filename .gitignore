@@ -1,0 +1,27 @@
+# Python environments and caches
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local datasets and generated workspace artifacts
+/data/
+/database/
+/logs/
+/metadata/
+/reports/
+/scores/
+/runtime/
+/DTS-General-Test-Kit*/
+*.zip
+*.parquet
+*.db
+*.db-shm
+*.db-wal
+
+# Local configuration and evidence
+.env
+.env.*
+!/.env.example
+/configs/scoring/evidence.json

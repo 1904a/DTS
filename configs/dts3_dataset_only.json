@@ -1,0 +1,79 @@
+{
+  "mapping_version": "1.0",
+  "profile": "dataset_only",
+  "scorer": "DTS3",
+  "modes": {
+    "general": {
+      "accuracy": {
+        "A1": "scan",
+        "A2": "scan"
+      },
+      "completeness": {
+        "CP1": "profile",
+        "CP2": "scan",
+        "CP3": "profile"
+      },
+      "consistency": {
+        "CS1": "profile",
+        "CS2": "scan",
+        "CS3": "profile"
+      }
+    },
+    "healthcare": {
+      "correctness": {
+        "correctness.data_type_validity": "scan"
+      },
+      "completeness": {
+        "completeness.cell_completeness": "profile",
+        "completeness.record_completeness": "scan"
+      },
+      "operability": {
+        "operability.file_readability": "profile",
+        "operability.schema_availability": "profile",
+        "operability.column_structure_validity": "profile",
+        "operability.data_type_recognizability": "profile",
+        "operability.structural_integrity": "scan"
+      }
+    },
+    "finance": {
+      "understandability": {
+        "understandability.column_naming_quality": "profile",
+        "understandability.semantic_label_coverage": "profile"
+      }
+    },
+    "ecommerce": {
+      "completeness": {
+        "completeness.cell_completeness": "profile"
+      },
+      "conformity": {
+        "conformity.data_type_conformity": "scan"
+      }
+    },
+    "public_data": {
+      "accessibility": {
+        "accessibility.local_file_readability": "profile",
+        "accessibility.distribution_format_availability": "profile"
+      },
+      "interoperability": {
+        "interoperability.machine_readable_format": "profile",
+        "interoperability.schema_availability": "profile",
+        "interoperability.encoding_compatibility": "profile",
+        "interoperability.standard_data_type_coverage": "profile"
+      },
+      "contextuality": {
+        "contextuality.distribution_size_availability": "profile",
+        "contextuality.temporal_coverage_availability": "scan"
+      }
+    },
+    "research": {
+      "accessible": {
+        "accessible.file_readability": "profile"
+      },
+      "interoperable": {
+        "interoperable.machine_readability": "profile",
+        "interoperable.structured_schema_availability": "profile",
+        "interoperable.standard_format_compliance": "scan"
+      }
+    }
+  }
+}

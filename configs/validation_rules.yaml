@@ -1,0 +1,8 @@
+version: "1"
+rules:
+  - {rule_id: completeness, enabled: true, condition: missing, action: FLAG, severity: INFO, parameters: {}}
+  - {rule_id: schema_conformity, enabled: true, condition: invalid_cast, action: FLAG, severity: WARNING, parameters: {}}
+  - {rule_id: mixed_values, enabled: true, condition: mixed_type, action: FLAG, severity: INFO, parameters: {dominant_ratio: 0.65}}
+  - {rule_id: confirmed_key, enabled: true, condition: primary_key, action: FLAG, severity: ERROR, parameters: {tables: {}}}
+  - {rule_id: confirmed_reference, enabled: true, condition: foreign_key, action: FLAG, severity: ERROR, parameters: {references: []}}
+

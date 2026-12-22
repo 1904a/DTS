@@ -1,0 +1,19 @@
+version: '1.0'
+domain: healthcare
+descriptor_checks:
+  types: {string: String, integer: Integer, number: Float, decimal: Decimal, boolean: Boolean, date: Date, datetime: Datetime, time: Time, object: Object, array: Array}
+  use_formats: false
+  constraints: [required, nullable, minimum, maximum, enum, precision]
+  dictionary_from_descriptions: false
+
+# Use the source SHA-256 as the dataset key. A confirmed contract may define
+# expected_row_count, timestamp_column, frequency_days and freshness_sla_days.
+# Declare numeric bounds and categories for the actual field and unit.
+# Example shape under datasets. Set confirmed to true only after review.
+# "<sha256>":
+#   source: "Mã hợp đồng dữ liệu"
+#   confirmed: false
+#   contract:
+#     columns: {}
+#   verified_evidence: {}
+datasets: {}

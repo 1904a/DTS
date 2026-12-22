@@ -1,0 +1,63 @@
+version: "1"
+rules:
+  - rule_id: normalize_columns
+    rule_name: Normalize column names
+    description: Convert headers to lowercase snake case and make blank or repeated labels unambiguous.
+    enabled: true
+    applicable_types: []
+    condition: column_names
+    parameters: {generated_prefix: column}
+    action: NORMALIZE
+    severity: INFO
+    priority: 0
+    confidence_threshold: 0
+    version: "1"
+  - rule_id: missing_marker
+    rule_name: Normalize explicit missing markers
+    description: Convert whitespace and configured representations of missing values to null.
+    enabled: true
+    applicable_types: [String, Categorical, Mixed, Unknown, Integer, Float, Decimal, Boolean, Date, Datetime, Time]
+    condition: missing_marker
+    parameters: {markers: [""], trim: true}
+    action: NORMALIZE
+    severity: INFO
+    priority: 10
+    confidence_threshold: 0
+    version: "1"
+  - rule_id: safe_cast
+    rule_name: Cast verified types
+    description: Keep a column unchanged if casting any nonmissing value would lose information.
+    enabled: true
+    applicable_types: [Integer, Float, Decimal, Boolean, Date, Datetime, Time]
+    condition: inferred_type
+    parameters: {}
+    action: CAST
+    severity: WARNING
+    priority: 20
+    confidence_threshold: 0.98
+    version: "1"
+  - rule_id: exact_duplicate
+    rule_name: Flag duplicate records
+    description: Preserve duplicate records and identify members of each group.
+    enabled: true
+    applicable_types: []
+    condition: duplicate
+    parameters: {}
+    action: FLAG
+    severity: WARNING
+    priority: 30
+    confidence_threshold: 0
+    version: "1"
+  - rule_id: statistical_outlier
+    rule_name: Flag statistical outliers
+    description: Use configured statistics to flag unusual numeric values.
+    enabled: true
+    applicable_types: [Integer, Float, Decimal]
+    condition: outlier
+    parameters: {method: iqr, factor: 1.5, min_values: 8}
+    action: FLAG
+    severity: INFO
+    priority: 40
+    confidence_threshold: 0.98
+    version: "1"
+

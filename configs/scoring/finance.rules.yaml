@@ -1,0 +1,19 @@
+version: '1.0'
+domain: finance
+descriptor_checks:
+  types: {string: String, integer: Integer, number: Float, decimal: Decimal, boolean: Boolean, date: Date, datetime: Datetime, time: Time, object: Object, array: Array}
+  use_formats: true
+  constraints: [required, nullable, minimum, maximum, enum, precision, unique]
+  dictionary_from_descriptions: false
+
+# Use the source SHA-256 as the dataset key. A confirmed contract may define
+# primary_key, timestamp_column, frequency_days and freshness_sla_days.
+# Confirm foreign keys in validation_rules.yaml.
+# Example shape under datasets. Set confirmed to true only after review.
+# "<sha256>":
+#   source: "Mã đặc tả dữ liệu giao dịch"
+#   confirmed: false
+#   contract:
+#     columns: {}
+#   verified_evidence: {}
+datasets: {}

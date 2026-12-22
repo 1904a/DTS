@@ -1,0 +1,21 @@
+version: '1.0'
+domain: general
+descriptor_checks:
+  types: {string: String, integer: Integer, number: Float, decimal: Decimal, boolean: Boolean, date: Date, datetime: Datetime, time: Time, object: Object, array: Array}
+  use_formats: false
+  constraints: [required, nullable]
+  dictionary_from_descriptions: true
+
+# Optional workspace registry. Use SHA-256 of the source file or ZIP member
+# as the key and set source, metadata and verified_evidence from real records.
+# A confirmed contract can override the declared field rules.
+# Example shape under datasets. Replace the key and source with real values.
+# "<sha256>":
+#   source: "Mã hồ sơ đơn vị quản trị"
+#   metadata:
+#     owner_name: ""
+#     title: ""
+#     data_dictionary: {}
+#     licenses: []
+#   verified_evidence: {}
+datasets: {}
