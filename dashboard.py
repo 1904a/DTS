@@ -17,6 +17,7 @@ import polars as pl
 
 from pipeline.collection import RESERVE, folder_inputs
 from pipeline.inputs import ROW_ID
+from pipeline.key_checks import history as key_check_history, verify as verify_key_check
 from pipeline.orchestrator import process_dataset
 from scoring.policy_loader import DOMAIN_NAMES
 from scoring.manual_review import GENERAL_TEXT_FIELDS, REVIEW_DEFINITIONS, TEXT_LIMIT, report_path_with_review, save_review
@@ -100,6 +101,32 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Quá trình xử lý dữ liệu chưa sẵn sàng để đánh giá")
             updated = save_review(self.server.root, path, report, payload["snapshot_id"], payload.get("choices"))
         self.send_json(updated)
+
+    def key_checks(self, collection_id, *, submit=False):
+        entry = self.report_for(collection_id, reviewed=False)
+        if entry is None or entry[1].get("collection_id") != collection_id:
+            self.send_json({"error": "Không tìm thấy lượt nhập"}, HTTPStatus.NOT_FOUND)
+            return
+        report = entry[1]
+        if not submit:
+            self.send_json({"checks": key_check_history(self.server.root, report)})
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= 8192:
+            raise ValueError("Yêu cầu kiểm tra khóa vượt giới hạn hoặc không có nội dung")
+        payload = json.loads(self.rfile.read(length))
+        # Re-stage and scan within the same processing resource gate; no
+        # mutation of report/history, source data, or scoring artifacts.
+        try:
+            with self.server.processor:
+                result = verify_key_check(self.server.root, report, payload, read_config(self.server.config_path))
+        except (ValueError, OSError):
+            raise
+        except Exception as exc:
+            # Parser/engine errors must not drop the HTTP connection or expose
+            # cell values. The user can retry after verifying the saved input.
+            raise ValueError("Không thể đo khóa trên Bronze đã lưu; kiểm tra tệp/cấu hình hoặc nhập lại dữ liệu") from exc
+        self.send_json(result, HTTPStatus.CREATED)
 
     def send_artifact(self, identifier, name):
         row = self.report_for(identifier)
@@ -267,6 +294,11 @@ class Handler(BaseHTTPRequestHandler):
                 history = db.execute("SELECT collection_id,run_id,title,status,received_at FROM import_collections "
                                      "ORDER BY received_at DESC LIMIT 100").fetchall()
             self.send_json([dict(row) for row in history])
+        elif len(parts) == 4 and parts[:2] == ["api", "collections"] and parts[3] == "key-checks":
+            try:
+                self.key_checks(parts[2])
+            except (ValueError, OSError) as exc:
+                self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
         elif len(parts) == 3 and parts[:2] == ["api", "collections"]:
             entry = self.report_for(parts[2])
             self.send_json(entry[1] if entry else {"error": "Không tìm thấy lượt nhập"},
@@ -284,6 +316,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         parts = urlsplit(self.path).path.strip("/").split("/")
         try:
+            if len(parts) == 4 and parts[:2] == ["api", "collections"] and parts[3] == "key-checks":
+                self.key_checks(parts[2], submit=True)
+                return
             if len(parts) == 4 and parts[:2] == ["api", "collections"] and parts[3] == "score-review":
                 self.assess_score(parts[2])
                 return

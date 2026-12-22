@@ -22,6 +22,37 @@ def date_value(value):
         return None
 
 
+BASIS_ORDER = {"direct": 0, "conditional": 1, "attested": 2, "user": 3}
+
+
+def weakest_basis(bases):
+    return max(bases, key=BASIS_ORDER.__getitem__, default="direct")
+
+
+def record_basis(record):
+    """Conservative provenance for evidence; source references alone do not authenticate."""
+    basis = record.get("evidence_basis")
+    if basis in BASIS_ORDER:
+        return basis
+    if record.get("is_estimated"):
+        return "conditional"
+    source = record.get("source") or ""
+    method = record.get("extraction_method")
+    if method in {"declared_documentation", "verified_record"}:
+        return "attested"
+    if method in {"confirmed_contract", "verified_checksum_comparison", "declared_source_update_proxy",
+                  "source_date_to_days", "confirmed_sla"}:
+        return "conditional"
+    if source in {"profile", "snapshot.full_scan", "snapshot.format_reader:entire_accepted_table",
+                  "snapshot.format_reader", "snapshot.full_text_read", "pipeline.sha256",
+                  "pipeline.lineage", "source.full_delimited_validation"}:
+        return "direct"
+    if isinstance(source, str) and source.startswith(("snapshot.full_scan+", "snapshot.full_temporal_scan",
+                          "snapshot.confirmed_business_timestamp", "pipeline.confirmed_validation")):
+        return "conditional"
+    return "attested"
+
+
 class Evidence:
     def __init__(self, snapshot_id, scope):
         self.snapshot_id = snapshot_id
@@ -29,7 +60,7 @@ class Evidence:
         self.records = {}
 
     def put(self, name, value=None, *, path=None, source="profile", method="direct", state=None,
-            original=None, reason=None, estimated=False, verified_absence=False):
+            original=None, reason=None, estimated=False, verified_absence=False, basis=None):
         original_path = path or name
         identifier = sha256(f"{self.snapshot_id}:{self.scope}:{name}".encode()).hexdigest()[:24]
         self.records[name] = {
@@ -39,16 +70,19 @@ class Evidence:
             "snapshot_id": self.snapshot_id, "evidence_state": state or (
                 "AVAILABLE" if value is not None or verified_absence else "UNKNOWN"),
             "is_estimated": estimated, "reason": reason, "verified_absence": verified_absence,
+            "evidence_basis": basis,
         }
+
+        self.records[name]["evidence_basis"] = record_basis(self.records[name])
 
     def value(self, name):
         return self.records.get(name, {}).get("normalized_value")
 
-    def count(self, name, numerator, denominator, *, source="profile", path=None, **details):
+    def count(self, name, numerator, denominator, *, source="profile", path=None, basis=None, **details):
         value = None if numerator is None or not denominator else {
             "numerator": numerator, "denominator": denominator, **details,
         }
-        self.put(name, value, path=path, source=source, method="counts",
+        self.put(name, value, path=path, source=source, method="counts", basis=basis,
                  reason=None if value is not None else "Thiếu số đếm hoặc mẫu số bằng 0.")
 
 

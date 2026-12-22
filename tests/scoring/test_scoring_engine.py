@@ -171,3 +171,50 @@ def test_merge_uses_source_metadata_and_a_single_observation_per_measure():
     assert "sha256" not in merged
     result = evaluate(policy_sample(), "general", merged, {})
     assert result["score"] == pytest.approx(90)
+
+
+
+def test_unknown_is_not_zero_and_declared_evidence_is_not_direct():
+    config = load_policies()
+    rule = config["rules"]["C.pii_protection"]
+    assert evaluate_rule({**rule, "missing_evidence_behavior": "zero"}, {}, {}, 5)["score"] is None
+    e = Evidence("test", "table")
+    e.put("pii_protection", False, source="registry", method="verified_record")
+    measured = evaluate_rule(rule, e.records, {}, 5)
+    assert measured["score"] == 0 and measured["evidence_basis"] == "attested"
+    e.put("pii_protection", source="registry", method="declared_documentation", verified_absence=True)
+    absent = evaluate_rule(rule, e.records, {}, 5)
+    assert absent["score"] == 0 and absent["evidence_basis"] == "attested"
+
+
+def test_manual_zero_unknown_clear_and_conditional_total():
+    from scoring.manual_review import apply_assessments
+    e = Evidence("test", "table")
+    e.count("test", 90, 100, source="snapshot.full_scan+declared_contract")
+    initial = evaluate(policy_sample(), "general", e.records, {})
+    assert initial["evidence_coverage"] == pytest.approx(
+        {"direct": 0, "conditional": 80, "attested": 0, "user": 0, "unknown": 20})
+    reviewed = apply_assessments(initial, {"Y.test": 0})
+    assert reviewed["status"] == "CONDITIONAL"
+    assert reviewed["conditional_score"] == pytest.approx(72)
+    assert reviewed["score"] is None and reviewed["final_trust_score"] is None
+    assert reviewed["manual_assessment_count"] == 1
+    assert reviewed["evidence_coverage"]["user"] == pytest.approx(20)
+    cleared = apply_assessments(reviewed, {"Y.test": None})
+    assert cleared["status"] == "PROVISIONAL"
+    assert cleared["conditional_score"] is None
+    assert cleared["dimensions"][1]["rules"][0] == initial["dimensions"][1]["rules"][0]
+    assert cleared["dimensions"][0]["score"] == pytest.approx(90)
+    assert apply_assessments(reviewed, {})["manual_assessment_count"] == 1
+    blocked = evaluate(policy_sample(), "general", e.records, {}, [blocker("X", "t", "x")])
+    with pytest.raises(ValueError):
+        apply_assessments(blocked, {"Y.test": 1})
+    assert initial["dimensions"][1]["rules"][0]["score"] is None
+
+
+def test_group_never_promotes_declared_or_estimated_evidence_to_direct():
+    one, two = Evidence("one", "test"), Evidence("two", "test")
+    one.count("test", 1, 10)
+    two.count("test", 81, 90, basis="conditional")
+    pooled = group_records([{"_scoring_records": {"final": e.records}} for e in (one, two)], "group")
+    assert pooled["test"]["evidence_basis"] == "conditional"

@@ -1,0 +1,17 @@
+{
+  "olist": {
+    "purpose_groups": 8,
+    "payment_single_duplicate_rows": 7407,
+    "composite_complete_unique": 103886,
+    "score_unchanged": true,
+    "history_restored": true
+  },
+  "synthetic": {
+    "initial_coverage": 36.0,
+    "partial_coverage": 48.5,
+    "cleared_coverage": 42.25,
+    "conditional_score": 100,
+    "verified_final": null
+  },
+  "page_errors": []
+}

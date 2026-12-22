@@ -83,31 +83,41 @@ def apply_assessments(result, choices):
         item["rule_id"]: item for dim in dimensions for item in dim["rules"]
         if item["evidence_state"] == "UNKNOWN" or item.get("score_basis") == "manual_assessment"
     }
-    required = eligible.keys() - GENERAL_TEXT_FIELDS.keys()
-    if (not eligible or not isinstance(choices, dict) or choices.keys() - eligible.keys()
-            or required - choices.keys()):
-        raise ValueError("Cần chọn điểm cho tất cả tiêu chí thiếu hoặc đã được đánh giá thủ công")
-    for rule_id, rule in eligible.items():
-        if rule_id in GENERAL_TEXT_FIELDS:
-            entered = choices.get(rule_id, "")
+    if (not eligible or not isinstance(choices, dict) or choices.keys() - eligible.keys()):
+        raise ValueError("Chỉ đánh giá tiêu chí thiếu hoặc đã được đánh giá thủ công")
+    for rule_id, entered in choices.items():
+        rule = eligible[rule_id]
+        text = rule_id in GENERAL_TEXT_FIELDS
+        if text and entered is not None:
             if not isinstance(entered, str) or len(entered) > TEXT_LIMIT:
                 raise ValueError(f"Trường {REVIEW_DEFINITIONS[rule_id][0]} chỉ nhận văn bản tối đa {TEXT_LIMIT} ký tự")
-            entered = entered.strip()
-            value = int(bool(entered))
-            explanation = "Ô nhập có nội dung, tính 1/1." if entered else "Ô nhập để trống, tính 0/1."
-            rule.update(manual_text=entered, metadata_value=entered or None)
+            entered = entered.strip() or None
+        if entered is None:
+            if rule.get("score_basis") == "manual_assessment":
+                original = deepcopy(rule["manual_original_rule"])
+                rule.clear()
+                rule.update(original)
+            continue
+        original = deepcopy(rule.get("manual_original_rule", rule))
+        if text:
+            value = 1
+            explanation = "Nội dung do người dùng cung cấp; chỉ ghi nhận có nội dung, chưa xác minh."
+            rule.update(manual_text=entered, metadata_value=entered)
         else:
-            value = choices[rule_id]
+            value = entered
             if type(value) not in {int, float} or value not in (0, 0.5, 1):
-                raise ValueError("Mỗi tiêu chí chọn điểm chỉ nhận một trong ba mức 0, 0,5 hoặc 1")
-            explanation = f"Người dùng chọn mức {value:g}/1 trong bước đánh giá bổ sung."
+                raise ValueError("Mỗi tiêu chí chọn điểm chỉ nhận một trong ba mức 0, 0,5 hoặc 1, hoặc chưa biết")
+            explanation = f"Người dùng tự đánh giá mức {value:g}/1; chưa xác minh độc lập."
         rule.update(
-            score=100 * value, evidence_state="ASSESSED", score_basis="manual_assessment",
-            evidence_source="user_assessment", evidence_layer=None, affected_count=None,
+            score=100 * value, evidence_state="ASSESSED", evidence_basis="user",
+            score_basis="manual_assessment", evidence_source="user_assessment",
+            evidence_layer=None, affected_count=None, manual_original_rule=original,
             manual_value=value, explanation=explanation, recommendation=None,
         )
+    count = sum(rule.get("score_basis") == "manual_assessment"
+                for dim in dimensions for rule in dim["rules"])
     return {**result, **summarize(dimensions, result["blockers"]),
-            "manual_assessment_count": len(eligible), "reviewed_at": timestamp()}
+            "manual_assessment_count": count, "reviewed_at": timestamp()}
 
 
 def report_path_with_review(path):

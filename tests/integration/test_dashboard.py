@@ -85,25 +85,47 @@ def test_upload_and_download(tmp_path, domain, groups, partial_rule, automatic_r
                 invalid = {"G.owner_name": 1} if domain == "general" else {partial_rule: 0.75}
                 post(review, json.dumps({**payload, "choices": {**choices, **invalid}}).encode(), **headers)
             assert failure.value.code == 400
+            # A partial POST can leave all untouched criteria unknown.
+            partial = post(review, json.dumps({**payload, "choices": {partial_rule: 0}}).encode(), **headers)
+            partial_result = partial["trust_score_evaluation"]["final"]
+            assert partial_result["score"] is None and partial_result["conditional_score"] is None
+            assert partial_result["manual_assessment_count"] == 1
+            assert partial_result["coverage"] == pytest.approx(final["coverage"] + weights[partial_rule])
             updated = post(review, json.dumps(payload).encode(), **headers)
             reviewed = updated["trust_score_evaluation"]["final"]
-            assert reviewed["score"] == pytest.approx(expected)
-            assert reviewed["missing_evidence"] == []
-            assert reviewed["manual_assessment_count"] == len(choices)
+            assert reviewed["score"] is None
+            assert reviewed["supported_points"] == pytest.approx(expected)
+            if domain == "general":
+                assert reviewed["conditional_score"] is None
+                assert reviewed["status"] == "PROVISIONAL"
+                assert [item["rule_id"] for item in reviewed["missing_evidence"]] == ["C.usage_license"]
+                assert reviewed["manual_assessment_count"] == len(choices) - 1
+            else:
+                assert reviewed["conditional_score"] == pytest.approx(expected)
+                assert reviewed["status"] == "CONDITIONAL"
+                assert reviewed["missing_evidence"] == []
+                assert reviewed["manual_assessment_count"] == len(choices)
             rules = {item["rule_id"]: item for dim in reviewed["dimensions"] for item in dim["rules"]}
             if domain == "general":
                 assert rules["G.owner_name"]["score"] == 100
                 assert rules["G.owner_name"]["manual_text"] == "Nhóm dữ liệu"
                 assert rules["L.upstream_source"]["score"] == 100
-                assert rules["C.usage_license"]["score"] == 0
+                assert rules["C.usage_license"]["score"] is None
                 assert rules["C.pii_protection"]["score"] == 0
             assert rules[partial_rule]["score"] == 50
             assert rules[partial_rule]["score_basis"] == "manual_assessment"
             assert rules[automatic_rule]["score_basis"] == "evidence"
+            assert rules[partial_rule]["evidence_basis"] == "user"
+            assert sum(reviewed["evidence_coverage"].values()) == pytest.approx(100)
             with urlopen(base + route, timeout=5) as response:
-                assert json.load(response)["trust_score_evaluation"]["final"]["score"] == pytest.approx(expected)
+                assert json.load(response)["trust_score_evaluation"]["final"]["supported_points"] == pytest.approx(expected)
             with urlopen(base + f"/api/downloads/{report['collection_id']}/trust_score", timeout=5) as response:
-                assert json.load(response)["final"]["score"] == pytest.approx(expected)
+                assert json.load(response)["final"]["conditional_score"] == reviewed["conditional_score"]
+            cleared = post(review, json.dumps({**payload, "choices": {partial_rule: None}}).encode(), **headers)
+            cleared_result = cleared["trust_score_evaluation"]["final"]
+            assert cleared_result["conditional_score"] is None
+            assert cleared_result["manual_assessment_count"] == reviewed["manual_assessment_count"] - 1
+            assert partial_rule in {item["rule_id"] for item in cleared_result["missing_evidence"]}
         finally:
             server.shutdown()
             thread.join(timeout=5)

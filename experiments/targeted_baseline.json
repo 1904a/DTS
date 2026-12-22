@@ -1,0 +1,680 @@
+{
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux",
+    "machine": "x86_64",
+    "logical_cpu": 9,
+    "libraries": {
+      "polars": "2.2.0",
+      "duckdb": "2.0.1",
+      "pyarrow": "27.0.0",
+      "Faker": "40.83.0"
+    }
+  },
+  "synthetic": {
+    "seed": 42,
+    "rows_per_fixture_total": 1000,
+    "domain": "healthcare",
+    "injection_rates": {
+      "missing_values": 0.05,
+      "exact_duplicates": 0.03,
+      "invalid_types": 0.02,
+      "whitespace_errors": 0.03,
+      "primary_key_violations": 0.02,
+      "foreign_key_violations": 0.02,
+      "business_rule_violations": 0.02,
+      "duplicate_composite_key": 0.02
+    },
+    "actual_injected_changes": 202,
+    "clean_fixture": {
+      "status": "SUCCESS",
+      "tables": 5,
+      "bronze_rows": 1000,
+      "silver_rows": 1000,
+      "quarantine_rows": 0,
+      "input_bytes": 166976,
+      "elapsed_seconds": 4.208,
+      "sampled_peak_rss_bytes": 279998464,
+      "stage_seconds": {
+        "ingestion": 0.025441,
+        "schema_detection": 0.152711,
+        "profiling": 1.291906,
+        "validation": 1.009856,
+        "cleaning": 0.511885,
+        "silver_writing": 0.138167,
+        "scoring": 0.195806
+      },
+      "relationship_candidates": 34,
+      "relationship_confirmed": 0,
+      "coverage_by_table": [
+        36.0,
+        36.0,
+        36.0,
+        36.0,
+        36.0
+      ],
+      "score_status_counts": {
+        "PROVISIONAL": 5
+      },
+      "bronze": {
+        "row_count": 1000,
+        "missing_count": 0,
+        "duplicate_row_count": 0,
+        "file_size": 166976
+      },
+      "silver": {
+        "row_count": 1000,
+        "missing_count": 0,
+        "duplicate_row_count": 0,
+        "file_size": 57474
+      },
+      "row_conservation": true
+    },
+    "corrupted_fixture": {
+      "status": "SUCCESS",
+      "tables": 5,
+      "bronze_rows": 1000,
+      "silver_rows": 1000,
+      "quarantine_rows": 0,
+      "input_bytes": 166404,
+      "elapsed_seconds": 3.933,
+      "sampled_peak_rss_bytes": 296407040,
+      "stage_seconds": {
+        "ingestion": 0.021335,
+        "schema_detection": 0.113954,
+        "profiling": 1.005012,
+        "validation": 1.080737,
+        "cleaning": 0.499188,
+        "silver_writing": 0.119703,
+        "scoring": 0.201887
+      },
+      "relationship_candidates": 17,
+      "relationship_confirmed": 0,
+      "coverage_by_table": [
+        48.55,
+        36.0,
+        48.55,
+        48.55,
+        48.55
+      ],
+      "score_status_counts": {
+        "PROVISIONAL": 5
+      },
+      "bronze": {
+        "row_count": 1000,
+        "missing_count": 80,
+        "duplicate_row_count": 30,
+        "file_size": 166404
+      },
+      "silver": {
+        "row_count": 1000,
+        "missing_count": 80,
+        "duplicate_row_count": 30,
+        "file_size": 59486
+      },
+      "row_conservation": true
+    },
+    "error_detection_by_category": [
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "missing",
+        "tp": 80,
+        "fp": 0,
+        "tn": 13110,
+        "fn": 10,
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "f1": 0.9411764705882353,
+        "accuracy": 0.9992424242424243
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "exact_duplicates",
+        "tp": 30,
+        "fp": 0,
+        "tn": 970,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "duplicate_composite_key",
+        "tp": 0,
+        "fp": 0,
+        "tn": 950,
+        "fn": 50,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "accuracy": 0.95
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_type",
+        "tp": 15,
+        "fp": 10,
+        "tn": 5970,
+        "fn": 5,
+        "precision": 0.6,
+        "recall": 0.75,
+        "f1": 0.6666666666666665,
+        "accuracy": 0.9975
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_email",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_dates",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_phone",
+        "tp": 5,
+        "fp": 0,
+        "tn": 995,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_timestamp",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_url",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "invalid_format",
+        "tp": 5,
+        "fp": 0,
+        "tn": 4995,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "outlier",
+        "tp": 0,
+        "fp": 0,
+        "tn": 4200,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "primary_key",
+        "tp": 0,
+        "fp": 0,
+        "tn": 945,
+        "fn": 55,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "accuracy": 0.945
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "foreign_key",
+        "tp": 0,
+        "fp": 0,
+        "tn": 740,
+        "fn": 60,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "accuracy": 0.925
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "business_rule",
+        "tp": 4,
+        "fp": 0,
+        "tn": 980,
+        "fn": 16,
+        "precision": 1.0,
+        "recall": 0.2,
+        "f1": 0.33333333333333337,
+        "accuracy": 0.984
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "correct_transformation",
+        "tp": 4655,
+        "fp": 0,
+        "tn": null,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": null,
+        "rate": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "category": "unintended_modification",
+        "checked_cells": 13200,
+        "modified_cells": 0,
+        "rate": 0.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "missing",
+        "tp": 90,
+        "fp": 0,
+        "tn": 13110,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "exact_duplicates",
+        "tp": 30,
+        "fp": 0,
+        "tn": 970,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "duplicate_composite_key",
+        "tp": 50,
+        "fp": 0,
+        "tn": 950,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_type",
+        "tp": 15,
+        "fp": 10,
+        "tn": 5970,
+        "fn": 5,
+        "precision": 0.6,
+        "recall": 0.75,
+        "f1": 0.6666666666666665,
+        "accuracy": 0.9975
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_email",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_dates",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_phone",
+        "tp": 5,
+        "fp": 0,
+        "tn": 995,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_timestamp",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_url",
+        "tp": 0,
+        "fp": 0,
+        "tn": 1000,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "invalid_format",
+        "tp": 5,
+        "fp": 0,
+        "tn": 4995,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "outlier",
+        "tp": 0,
+        "fp": 0,
+        "tn": 4200,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "primary_key",
+        "tp": 55,
+        "fp": 0,
+        "tn": 945,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "foreign_key",
+        "tp": 60,
+        "fp": 0,
+        "tn": 740,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "business_rule",
+        "tp": 20,
+        "fp": 0,
+        "tn": 980,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "correct_transformation",
+        "tp": 4665,
+        "fp": 0,
+        "tn": null,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": null,
+        "rate": 1.0
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "category": "unintended_modification",
+        "checked_cells": 13200,
+        "modified_cells": 0,
+        "rate": 0.0
+      }
+    ],
+    "relationship_detection": [
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "tp": 4,
+        "fp": 13,
+        "tn": null,
+        "fn": 0,
+        "precision": 0.23529411764705882,
+        "recall": 1.0,
+        "f1": 0.38095238095238093,
+        "accuracy": null
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "tp": 4,
+        "fp": 13,
+        "tn": null,
+        "fn": 0,
+        "precision": 0.23529411764705882,
+        "recall": 1.0,
+        "f1": 0.38095238095238093,
+        "accuracy": null
+      }
+    ],
+    "schema_accuracy": {
+      "automatic": {
+        "columns": 66,
+        "dtype_accuracy": 0.9090909090909091,
+        "semantic_accuracy": 0.9848484848484849
+      },
+      "configured": {
+        "columns": 66,
+        "dtype_accuracy": 0.9090909090909091,
+        "semantic_accuracy": 0.9848484848484849
+      }
+    },
+    "evaluation_resources": [
+      {
+        "domain": "healthcare",
+        "mode": "automatic",
+        "injected_changes": 202,
+        "seconds": 3.458,
+        "rss_bytes": 308813824
+      },
+      {
+        "domain": "healthcare",
+        "mode": "configured",
+        "injected_changes": 202,
+        "seconds": 5.435,
+        "rss_bytes": 312102912
+      }
+    ],
+    "bronze_hash_preserved": true
+  },
+  "toy_join": {
+    "delivered_orders": 3,
+    "without_payment": 0,
+    "paid_orders_omitted_raw": 1,
+    "matched_orders_wrong_raw": 1,
+    "reference_amount": "250.00",
+    "raw_amount": "250.00",
+    "overstated_amount": "100.00",
+    "understated_amount": "100.00",
+    "corrected_order_discrepancies": 0
+  },
+  "original_pipeline": {
+    "status": "SUCCESS",
+    "tables": 9,
+    "bronze_rows": 1550922,
+    "silver_rows": 1550922,
+    "quarantine_rows": 0,
+    "input_bytes": 44717580,
+    "elapsed_seconds": 37.264,
+    "sampled_peak_rss_bytes": 412995584,
+    "stage_seconds": {
+      "cleaning": 2.041526,
+      "ingestion": 7.299657,
+      "profiling": 4.169133,
+      "schema_detection": 2.194327,
+      "scoring": 1.618173,
+      "silver_writing": 0.549565,
+      "validation": 3.73606
+    },
+    "relationship_candidates": 10,
+    "relationship_confirmed": 0,
+    "coverage_by_table": [
+      36.0,
+      36.0,
+      36.0,
+      36.0,
+      36.0,
+      36.0,
+      36.0,
+      36.0,
+      36.0
+    ],
+    "score_status_counts": {
+      "PROVISIONAL": 9
+    },
+    "bronze": {
+      "row_count": 1550922,
+      "missing_count": 153288,
+      "duplicate_row_count": 261831,
+      "file_size": 126186995
+    },
+    "silver": {
+      "row_count": 1550922,
+      "missing_count": 153288,
+      "duplicate_row_count": 261831,
+      "file_size": 43403804
+    },
+    "row_conservation": true
+  },
+  "original_join": {
+    "delivered_orders": 96478,
+    "without_payment": 1,
+    "paid_orders_omitted_raw": 0,
+    "matched_orders_wrong_raw": 9634,
+    "reference_amount": "15422461.77",
+    "raw_amount": "19776160.44",
+    "overstated_amount": "4353698.67",
+    "understated_amount": "0.00",
+    "corrected_order_discrepancies": 0,
+    "review_rating_histogram": {
+      "1": 11424,
+      "2": 3151,
+      "3": 8179,
+      "4": 19142,
+      "5": 57328
+    },
+    "review_text_present": 40968
+  },
+  "clean_join": {
+    "delivered_orders": 96478,
+    "without_payment": 1,
+    "paid_orders_omitted_raw": 0,
+    "matched_orders_wrong_raw": 9634,
+    "reference_amount": "15422461.77",
+    "raw_amount": "19776160.44",
+    "overstated_amount": "4353698.67",
+    "understated_amount": "0.00",
+    "corrected_order_discrepancies": 0,
+    "review_rating_histogram": {
+      "1": 11424,
+      "2": 3151,
+      "3": 8179,
+      "4": 19142,
+      "5": 57328
+    },
+    "review_text_present": 40968
+  }
+}
