@@ -1,0 +1,11 @@
+services:
+  dts:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - dts-workspace:/workspace
+    restart: unless-stopped
+
+volumes:
+  dts-workspace:

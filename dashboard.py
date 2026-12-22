@@ -24,8 +24,8 @@ from pipeline.storage import BUFFER, ROOT, database, initialize_workspace, read_
 
 
 class Dashboard(ThreadingHTTPServer):
-    def __init__(self, port, root, config):
-        super().__init__(("127.0.0.1", port), Handler)
+    def __init__(self, port, root, config, host="127.0.0.1"):
+        super().__init__((host, port), Handler)
         self.root = Path(root).resolve()
         self.config_path = config
         settings = read_config(config)
@@ -60,7 +60,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def allowed_host(self):
         host = self.headers.get("Host", "")
-        if host != f"127.0.0.1:{self.server.server_port}":
+        host_name, separator, host_port = host.rpartition(":")
+        if not separator or host_name not in {"127.0.0.1", "localhost"} or host_port != str(self.server.server_port):
             self.send_json({"error": "Invalid dashboard host"}, HTTPStatus.FORBIDDEN)
             return False
         return True
@@ -399,8 +400,8 @@ class Handler(BaseHTTPRequestHandler):
             job["directory"].cleanup()
 
 
-def serve(port=8765, root=ROOT, config=None):
-    with Dashboard(port, root, config) as server:
+def serve(port=8765, root=ROOT, config=None, host="127.0.0.1"):
+    with Dashboard(port, root, config, host) as server:
         print(f"Dashboard DTS: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

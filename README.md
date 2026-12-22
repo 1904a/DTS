@@ -4,6 +4,27 @@ DTS đọc dữ liệu bảng, giữ nguyên tệp nguồn trong Bronze, kiểm 
 
 Dashboard hỗ trợ nhập nhiều tệp, xem metadata, xuất kết quả và tính Data Trust Score cho General, Y tế và Tài chính. Xem [quy trình nhập dữ liệu](REAL_DATA_IMPORT.md) và [hướng dẫn bằng chứng và rule](EVIDENCE_REQUIREMENTS.md).
 
+## Chạy bằng Docker
+
+Cần Docker Desktop (hoặc Docker Engine) có hỗ trợ Docker Compose. Từ thư mục gốc của dự án, build image và chạy dashboard:
+
+```powershell
+docker compose up --build -d
+```
+
+Mở [http://127.0.0.1:8765](http://127.0.0.1:8765). Dashboard cho phép tải tệp lên để xử lý. Dữ liệu tải lên và kết quả được lưu trong volume Docker `dts-workspace`, nên vẫn còn sau khi container được tạo lại.
+
+Xem log hoặc dừng dịch vụ:
+
+```powershell
+docker compose logs -f dts
+docker compose down
+```
+
+Compose chỉ publish dashboard trên loopback của máy host. Nếu đổi cổng host, sửa vế trái của mapping `127.0.0.1:8765:8765` trong `compose.yaml`; giữ cổng container ở `8765`. Không mount thư mục dữ liệu nhạy cảm vào máy khác hoặc mở cổng ra mạng công cộng.
+
+Để dùng thư mục workspace trên máy host thay cho volume Docker, thay phần `volumes` của service bằng bind mount, ví dụ `- ./workspace:/workspace`. Docker cần quyền ghi vào thư mục đó. Có thể build image riêng bằng `docker build -t dts .`.
+
 ## Sử dụng
 
 Tạo môi trường Python 3.12 và cài thư viện từ thư mục gốc.
