@@ -1,0 +1,13 @@
+{
+  "kind": "foreign",
+  "status": "pass",
+  "rows": 103886,
+  "matched_complete_rows": 103886,
+  "orphan_rows": 0,
+  "columns": [
+    "order_id"
+  ],
+  "target_columns": [
+    "order_id"
+  ]
+}

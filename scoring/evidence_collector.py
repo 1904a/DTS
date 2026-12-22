@@ -203,10 +203,11 @@ def scan_evidence(path, fields, evidence, inference, missing_rules, contract, se
             violations.append((key, column, n - p))
     for key, (p, n) in totals.items():
         evidence.count(key, p, n, source=rule_source,
-                       type_basis="declared_where_available" if contract_fields else "inferred_technical")
+                       type_basis="declared_where_available" if contract_fields else "inferred_technical",
+                       basis="conditional")
     if "categorical_counts" in totals:
         p, n = totals["categorical_counts"]
-        evidence.count("categorical_distribution", p, n, source=rule_source)
+        evidence.count("categorical_distribution", p, n, source=rule_source, basis="conditional")
     elif distributions:
         distances = []
         for _, text, present, reference in distributions:
@@ -223,7 +224,7 @@ def scan_evidence(path, fields, evidence, inference, missing_rules, contract, se
         if distances:
             n = sum(count for count, _ in distances)
             weighted = sum(count * distance for count, distance in distances)
-            evidence.count("categorical_distribution", n - weighted, n, source="snapshot.full_scan+reference_distribution")
+            evidence.count("categorical_distribution", n - weighted, n, source="snapshot.full_scan+reference_distribution", basis="conditional")
     return violations
 
 
@@ -283,9 +284,9 @@ def collect(path, profile, config, mapping, thresholds, ctx, entry):
     else:
         evidence.put("valid_headers", state="NOT_APPLICABLE", reason="Tệp nguồn không có dòng tiêu đề.")
     evidence.count("recognized_types", sum(field["inferred_dtype"] in TYPES for field in fields), width,
-                   path="schema.inferred_dtype")
+                   path="schema.inferred_dtype", basis="conditional")
     evidence.count("semantic_labels", sum(field["semantic_type"] not in (None, "Unknown", "") for field in fields),
-                   width, path="schema.semantic_type")
+                   width, path="schema.semantic_type", basis="conditional")
     labels = [field["normalized_column_name"] for field in fields
               if field["semantic_type"] in thresholds["sensitive_semantics"]]
     if labels:
@@ -323,7 +324,7 @@ def collect(path, profile, config, mapping, thresholds, ctx, entry):
         for key, name in COLUMN_DOCS.items():
             provided = sum(bool(documented_columns.get(field["normalized_column_name"], {}).get(key))
                            for field in fields)
-            evidence.count(name, provided, width, source=source)
+            evidence.count(name, provided, width, source=source, basis="attested")
     for key, item in entry.get("verified_evidence", {}).items():
         if isinstance(item, dict) and item.get("verified") is True and item.get("reference"):
             # A separate verified observation never replaces a local measurement.
@@ -414,10 +415,10 @@ def temporal_evidence(path, fields, evidence, contract, inference, source):
         earliest, latest = dates[0], dates[-1]
         observed = {(date - earliest).days // cadence for date in dates}
         expected = (latest - earliest).days // cadence + 1
-        evidence.count("period_gaps", expected - len(observed), expected, source=source)
+        evidence.count("period_gaps", expected - len(observed), expected, source=source, basis="conditional")
         gaps = [(right - left).days for left, right in zip(dates, dates[1:])]
         if gaps:
-            evidence.count("cadence", sum(gap == cadence for gap in gaps), len(gaps), source=source)
+            evidence.count("cadence", sum(gap == cadence for gap in gaps), len(gaps), source=source, basis="conditional")
     else:
         earliest, latest = valid.select(pl.col("date").min().alias("first"),
                                         pl.col("date").max().alias("last")).collect(engine="streaming").row(0)

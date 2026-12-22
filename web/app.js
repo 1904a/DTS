@@ -262,6 +262,150 @@ async function reportMetadata(report, selected, layer) {
   return request(uri);
 }
 
+function renderKeyCheck(parent, report, selected) {
+  const names=[...new Set((selected.schema||[]).map(c=>c.normalized_column_name).filter(n=>typeof n==='string'&&n))];
+  if(!names.length) return;
+  const section=details(parent,'Kiểm tra khóa chính trên Bronze (tùy chọn)',true);
+  section.append(element('p','Chọn một hoặc nhiều cột tạo thành một khóa. Kiểm tra thiếu và trùng trên toàn bộ Bronze; không tự xác nhận ý nghĩa nghiệp vụ, không thay đổi dữ liệu hay điểm.','muted'));
+  const form=element('form',undefined,'key-check-form'),fieldset=element('fieldset',undefined,'key-options');
+  fieldset.append(element('legend','Chọn tối đa 8 cột'));
+  const controls=names.map(name=>{
+    const label=element('label',undefined,'key-option'),input=element('input');
+    input.type='checkbox';input.value=name;
+    label.append(input,element('span',name));fieldset.append(label);return input;
+  });
+  form.append(fieldset);
+  const submit=element('button','Kiểm tra khóa đã chọn','button');
+  submit.type='submit';submit.disabled=true;
+  const note=element('p',undefined,'muted');note.setAttribute('role','status');
+  const output=element('div');output.setAttribute('aria-live','polite');
+  form.append(submit,note);section.append(form,output);
+  const chosen=()=>controls.filter(c=>c.checked).map(c=>c.value);
+  let pending=false,revision=0,touched=false;
+  const version=renderVersion;
+  const active=()=>current===report&&selectedTable===selected.id&&renderVersion===version&&section.isConnected!==false;
+  const validResult=value=>value&&value.schema==='key-check-v1'&&value.collection_id===report.collection_id&&
+    value.run_id===report.run_id&&value.table_id===selected.id&&value.layer==='bronze'&&
+    !value.target_table_id&&value.kind!=='foreign'&&
+    ['pass','fail','insufficient'].includes(value.status)&&Array.isArray(value.columns)&&value.columns.length&&
+    value.columns.every(col=>names.includes(col));
+  const count=x=>Number.isSafeInteger(x)&&x>=0?number.format(x):'Chưa đo';
+  function draw(check){
+    if(!validResult(check))throw new Error('Kết quả kiểm tra khóa không khớp bảng hiện tại.');
+    output.replaceChildren();
+    const wording={pass:'Không thiếu và không trùng trong snapshot',fail:'Có dòng thiếu hoặc trùng khóa',insufficient:'Chưa đủ căn cứ kiểm tra khóa'};
+    output.append(element('h3',wording[check.status]),element('p','Khóa: '+check.columns.join(' + ')));
+    stats(output,[['Dòng Bronze',count(check.rows)],['Dòng thiếu ít nhất một thành phần',count(check.missing_rows)],
+      ['Dòng có khóa xuất hiện nhiều lần',count(check.duplicate_rows)],['Nhóm khóa trùng',count(check.duplicate_groups)]]);
+    output.append(element('p','Dòng trùng tính tất cả dòng thuộc nhóm khóa lặp, không chỉ dòng thừa. Kết quả chỉ áp dụng cho snapshot đã kiểm.','muted'));
+    if(typeof check.interpretation==='string')details(output,'Căn cứ kiểm tra').append(element('p',check.interpretation));
+    const config=check.config_rule;
+    const tables=config?.parameters?.tables;
+    if(config?.rule_id==='confirmed_key'&&config.condition==='primary_key'&&
+       typeof check.table_name==='string'&&check.table_name===selected.name&&tables&&
+       Object.hasOwn(tables,check.table_name)&&Array.isArray(tables[check.table_name])&&
+       tables[check.table_name].length===check.columns.length&&
+       tables[check.table_name].every((col,i)=>col===check.columns[i])){
+      const guide=details(output,'Dùng khóa đã xác nhận trong lượt xử lý tiếp theo');
+      guide.append(element('p','Chỉ sử dụng nếu bạn xác nhận đây là khóa nghiệp vụ. Phép kiểm Bronze không tự sửa cấu hình, dữ liệu hoặc điểm đã lưu.','muted'));
+      if(typeof check.config_note==='string')guide.append(element('p',check.config_note));
+      guide.append(element('p','Sao chép mục bảng sau và hợp nhất vào confirmed_key.parameters.tables trong configs/validation_rules.yaml. Giữ các bảng đã cấu hình khác.'));
+      guide.append(element('pre',JSON.stringify({[check.table_name]:check.columns},null,2),'scroll key-config'));
+    }
+  }
+  function update(){
+    const n=chosen().length;
+    submit.disabled=pending||n<1||n>8;
+    note.textContent=n>8?'Chỉ chọn tối đa 8 cột.':n?n+' cột đã chọn':'Chọn cột để bắt đầu.';
+  }
+  for(const control of controls)control.addEventListener('change',()=>{touched=true;update();});
+  update();
+  const route='/api/collections/'+encodeURIComponent(report.collection_id)+'/key-checks';
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const columns=chosen();
+    if(!active()||pending||!columns.length||columns.length>8)return;
+    pending=true;const ticket=++revision;fieldset.disabled=true;update();note.textContent='Đang kiểm tra…';
+    try{
+      const check=await post(route,{headers:{'Content-Type':'application/json'},body:JSON.stringify({run_id:report.run_id,table_id:selected.id,columns})});
+      if(active()&&ticket===revision){
+        if(!validResult(check)||check.columns.length!==columns.length||check.columns.some((c,i)=>c!==columns[i]))
+          throw new Error('Kết quả không khớp khóa đã chọn.');
+        draw(check);
+      }
+    }catch(error){
+      if(active()&&ticket===revision)output.replaceChildren(element('p',error.message,'error'));
+    }finally{pending=false;fieldset.disabled=false;update();}
+  });
+  // Restore only an exact saved check of this table and run, not a different snapshot.
+  request(route,{headers:{'X-DTS-Token':token}}).then(data=>{
+    if(!active()||touched||revision!==0||!Array.isArray(data?.checks))return;
+    const check=data.checks.find(validResult);
+    if(check){for(const control of controls)control.checked=check.columns.includes(control.value);update();draw(check);}
+  }).catch(()=>{});
+}
+
+function renderForeignCheck(parent,report,selected){
+  const names=t=>[...new Set((t?.schema||[]).map(c=>c.normalized_column_name).filter(n=>typeof n==='string'&&n))];
+  const sourceNames=names(selected),targets=(report.tables||[]).filter(t=>names(t).length);
+  if(!sourceNames.length||!targets.length)return;
+  const section=details(parent,'Kiểm tra khóa ngoại trên Bronze (tùy chọn)');
+  section.append(element('p','Chọn bảng đích và các cặp cột tương ứng theo đúng thứ tự. Chỉ kiểm tra snapshot Bronze, không xác nhận quan hệ nghiệp vụ hay thay đổi điểm.','muted'));
+  const form=element('form',undefined,'key-check-form'),pairs=element('div');
+  const target=selectControl(form,'Bảng đích',targets.map(t=>[t.id,shortName(t.name)]),'',reset,'Chọn bảng đích');
+  form.append(pairs);
+  const add=button('Thêm cặp cột',()=>addPair()),remove=button('Bỏ cặp cuối',()=>{
+    if(rows.length>1){rows.pop();pairs.replaceChildren(...rows.map(r=>r.row));update();}
+  });
+  const submit=element('button','Kiểm tra khóa ngoại','button');submit.type='submit';
+  const output=element('div');output.setAttribute('aria-live','polite');
+  form.append(add,remove,submit);section.append(form,output);
+  let rows=[],pending=false;
+  const version=renderVersion;
+  const active=()=>current===report&&selectedTable===selected.id&&renderVersion===version&&section.isConnected!==false;
+  const values=()=>({columns:rows.map(r=>r.left.value),target_columns:rows.map(r=>r.right.value)});
+  const complete=cols=>cols.length>0&&cols.every(Boolean)&&new Set(cols).size===cols.length;
+  function update(){
+    const v=values(),disabled=!target.value||pending;
+    add.disabled=disabled||rows.length>=8;remove.disabled=pending||rows.length<=1;
+    submit.disabled=disabled||!complete(v.columns)||!complete(v.target_columns);
+  }
+  function addPair(){
+    if(rows.length>=8)return;
+    const row=element('div',undefined,'heading filter-row'),dest=names(targets.find(t=>t.id===target.value));
+    const left=selectControl(row,'Cột nguồn '+(rows.length+1),sourceNames.map(n=>[n,n]),'',update,'Chọn cột');
+    const right=selectControl(row,'Cột đích '+(rows.length+1),dest.map(n=>[n,n]),'',update,'Chọn cột');
+    rows.push({row,left,right});pairs.append(row);update();
+  }
+  function reset(){rows=[];pairs.replaceChildren();addPair();output.replaceChildren();}
+  reset();
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const v=values(),targetId=target.value;
+    if(!active()||pending||submit.disabled)return;
+    const payload={run_id:report.run_id,table_id:selected.id,...v,target_table_id:targetId};
+    pending=true;target.disabled=true;for(const r of rows)r.left.disabled=r.right.disabled=true;update();
+    output.replaceChildren(element('p','Đang kiểm tra…','muted'));
+    try{
+      const check=await post('/api/collections/'+encodeURIComponent(report.collection_id)+'/key-checks',
+        {headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(!active())return;
+      const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+      if(check?.schema!=='key-check-v1'||check.kind!=='foreign'||check.layer!=='bronze'||
+         check.collection_id!==report.collection_id||check.run_id!==report.run_id||check.table_id!==selected.id||
+         check.target_table_id!==targetId||!same(check.columns,v.columns)||!same(check.target_columns,v.target_columns)||
+         !['pass','fail','insufficient'].includes(check.status))throw new Error('Kết quả khóa ngoại không khớp lựa chọn.');
+      const wording={pass:'Khớp khóa và đích duy nhất trong snapshot',fail:'Có lỗi liên kết hoặc khóa đích không hợp lệ',insufficient:'Chưa đủ căn cứ kiểm tra khóa ngoại'};
+      const count=x=>Number.isSafeInteger(x)&&x>=0?number.format(x):'Chưa đo';
+      output.replaceChildren(element('h3',wording[check.status]),element('p',v.columns.join(' + ')+' → '+shortName(targets.find(t=>t.id===targetId).name)+' · '+v.target_columns.join(' + ')));
+      stats(output,[['Dòng nguồn',count(check.rows)],['Dòng thiếu thành phần',count(check.missing_rows)],['Dòng nguồn khớp',count(check.matched_complete_rows)],
+        ['Dòng nguồn không khớp',count(check.orphan_rows)],['Dòng khóa đích thiếu',count(check.target_key?.missing_rows)],['Dòng khóa đích trùng',count(check.target_key?.duplicate_rows)]]);
+      if(typeof check.interpretation==='string')output.append(element('p',check.interpretation,'muted'));
+    }catch(error){if(active())output.replaceChildren(element('p',error.message,'error'));}
+    finally{pending=false;target.disabled=false;for(const r of rows)r.left.disabled=r.right.disabled=false;update();}
+  });
+}
+
 function renderSchema(parent, selected, report) {
   if (selected) {
     table(parent, ['Cột gốc', 'Cột chuẩn hóa', 'Kiểu gốc', 'Kiểu suy luận', 'Ngữ nghĩa', 'Tin cậy suy luận',
@@ -274,6 +418,10 @@ function renderSchema(parent, selected, report) {
       field.candidate_primary_key ? 'Có' : '—',
       field.candidate_foreign_key.map(item => shortName(item.target_table) + ' · ' + item.target_column).join(', ')
     ]));
+  }
+  if (selected && !earlyJob && report.collection_id && report.run_id){
+    renderKeyCheck(parent,report,selected);
+    renderForeignCheck(parent,report,selected);
   }
   parent.append(element('h3', 'Sơ đồ quan hệ', 'section-heading'));
   relationshipView(parent, report);
@@ -375,8 +523,68 @@ async function history(parent, report) {
   ]));
 }
 
+function renderUsage(parent, report, selected) {
+  const rec=report.usage_recommendations;
+  const stateLabels={candidate_with_checks:'Có thể khảo sát, cần xác minh',needs_review:'Cần kiểm tra trước khi dùng',
+    insufficient_evidence:'Chưa đủ bằng chứng',blocked:'Chưa nên sử dụng'};
+  if(!rec||rec.schema!=='usage-recommendations-v1'||rec.layer!=='silver'||!Object.hasOwn(stateLabels,rec.status)){
+    return;
+  }
+  const section=element('section',undefined,'usage-summary');
+  section.append(element('h3','Đề xuất sử dụng dữ liệu Silver'),element('p',stateLabels[rec.status],rec.status==='blocked'?'error':''));
+  section.append(element('p','Chỉ là gợi ý từ dữ liệu đã đo; chưa xác nhận quyền sử dụng hay độ phù hợp nghiệp vụ.','muted'));
+  const validUse=u=>u&&typeof u.label==='string'&&['candidate','needs_review'].includes(u.verdict)&&
+    typeof u.reason==='string'&&typeof u.next_action==='string'&&Array.isArray(u.evidence)&&u.evidence.every(x=>typeof x==='string');
+  const allTables=Array.isArray(rec.tables)?rec.tables:[];
+  const allMulti=Array.isArray(rec.multi_table)?rec.multi_table.filter(validUse):[];
+  const allUses=rec.status==='blocked'?[]:[...allTables.flatMap(t=>Array.isArray(t.uses)?t.uses.filter(validUse):[]),...allMulti];
+  // The dataset may contain unrelated tables: consolidate opportunities across
+  // its observed scopes, not a claim that every table supports the same task.
+  const catalog=new Map();
+  for(const use of allUses){
+    const previous=catalog.get(use.label);
+    if(!previous||use.verdict==='candidate')catalog.set(use.label,use.verdict);
+  }
+  const candidates=[...catalog].filter(([,v])=>v==='candidate').map(([label])=>label);
+  const review=[...catalog].filter(([,v])=>v==='needs_review').map(([label])=>label);
+  if(catalog.size){
+    section.append(element('h4','Gợi ý trên toàn bộ hồ sơ'));
+    if(candidates.length)section.append(element('p','Có thể khảo sát một số bảng: '+candidates.join(', ')+'.'));
+    if(review.length)section.append(element('p','Cần kiểm tra điều kiện: '+review.join(', ')+'.','muted'));
+  }
+  const tableRec=allTables.find(t=>t.table_id===selected?.id);
+  const single=Array.isArray(tableRec?.uses)?tableRec.uses.filter(validUse):[];
+  const multi=allMulti.filter(u=>u.table_ids?.includes(selected?.id));
+  const uses=rec.status==='blocked'?[]:[...single,...multi];
+  if(uses.length){
+    section.append(element('h4','Gợi ý riêng cho bảng đang xem'));
+    const list=element('ul',undefined,'usage-list');
+    for(const u of uses)
+      list.append(element('li',u.label+': '+(u.verdict==='candidate'?'Có thể khảo sát (cần xác minh)':'Cần kiểm tra thêm')));
+    section.append(list);
+  }
+  if(!uses.length&&rec.status!=='blocked')section.append(element('p','Chưa có gợi ý riêng cho bảng đang chọn.','muted'));
+  const more=details(section,'Căn cứ và việc cần kiểm tra');
+  if(typeof rec.summary==='string')more.append(element('p',rec.summary));
+  for(const u of uses){
+    more.append(element('h4',u.label),element('p',u.reason),element('p','Bước tiếp theo: '+u.next_action));
+    if(u.evidence.length){const list=element('ul');for(const fact of u.evidence)list.append(element('li',fact));more.append(list);}
+  }
+  if(Array.isArray(rec.caveats)){const list=element('ul');for(const caveat of rec.caveats.filter(x=>typeof x==='string'))list.append(element('li',caveat));more.append(list);}
+  parent.append(section);
+}
+
 async function renderContent(parent, report, selected, active) {
   if (active === 'overview') {
+    if(!earlyJob){
+      const item=selectedScore(report,selected);
+      if(item){
+        parent.append(element('h3',item.result.domain_name));
+        renderScoreSummary(parent,item,true);
+        parent.append(button('Xem điểm và bổ sung bằng chứng',()=>{selectedTab='trust';renderResult();}));
+      }
+      renderUsage(parent,report,selected);
+    }
     const files = report.inputs || [];
     if (files.length) {
       table(parent, ['Tệp nguồn', 'Dung lượng', 'Định dạng', 'Số bảng', 'Trạng thái', 'Hồ sơ'], files.map(file => {
@@ -402,49 +610,69 @@ async function renderContent(parent, report, selected, active) {
 }
 
 const scoringStatuses = {
-  ASSESSED: 'Đã đánh giá', PROVISIONAL: 'Tạm thời', UNKNOWN: 'Thiếu bằng chứng',
-  NOT_APPLICABLE: 'Không áp dụng', INSUFFICIENT_EVIDENCE: 'Chưa đủ bằng chứng',
+  ASSESSED: 'Đã đánh giá', CONDITIONAL: 'Có điều kiện / chưa xác minh', PROVISIONAL: 'Tạm thời',
+  UNKNOWN: 'Thiếu bằng chứng', NOT_APPLICABLE: 'Không áp dụng', INSUFFICIENT_EVIDENCE: 'Chưa đủ bằng chứng',
   BLOCKED: 'Bị chặn', FAILED: 'Chấm điểm thất bại',
 };
+const evidenceLabels = {direct:'Đo trực tiếp', conditional:'Đo theo điều kiện', attested:'Khai báo / tài liệu',
+  user:'Người dùng tự đánh giá', unknown:'Chưa có bằng chứng', not_applicable:'Không áp dụng'};
+const validPoints=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=100;
+const pointText=x=>validPoints(x)?number.format(x)+' / 100':'Chưa đủ bằng chứng';
+const pct=x=>validPoints(x)?number.format(x)+'%':'Chưa ghi nhận';
+const scoreBlocked=r=>['BLOCKED','FAILED'].includes(r.status)||Boolean(r.blockers?.length);
+function selectedScore(report, selected) {
+  const overall=report.trust_score_evaluation;
+  if(!overall || !['2.0','2.1'].includes(overall.contract_version)) return null;
+  const group=(overall.groups||[]).find(item=>item.table_ids?.includes(selected?.id));
+  const result=group?.final||selected?.trust_score_evaluation?.final||overall.final||overall.input_results?.[0]?.final;
+  return result?{result,group,legacy:overall.contract_version==='2.0'}:null;
+}
+function renderScoreSummary(parent, item, compact=false) {
+  const {result:r,legacy}=item;
+  const blocked=scoreBlocked(r);
+  const cov=r.evidence_coverage,complete=validPoints(r.coverage)&&r.coverage>=100-1e-6&&!r.missing_evidence?.length;
+  const direct=!legacy&&!blocked&&complete&&r.status==='ASSESSED'&&validPoints(cov?.direct)&&cov.direct>=100-1e-6&&validPoints(r.score);
+  const conditional=!legacy&&!blocked&&complete&&r.status==='CONDITIONAL'&&validPoints(cov?.unknown)&&cov.unknown<=1e-6&&validPoints(r.conditional_score);
+  const historical=legacy&&!blocked&&validPoints(r.score);
+  const rows=[[direct?'Trust Score tổng':conditional?'Trust Score có điều kiện (chưa xác minh)':historical?'Điểm lịch sử (chưa xác minh)':'Trust Score tổng',
+    direct?pointText(r.score):conditional?pointText(r.conditional_score):historical?pointText(r.score):'Chưa công bố']];
+  if(!direct&&!conditional&&!historical)rows.push(['Điểm trên phần đã đánh giá (tạm thời)',pointText(r.assessed_score)]);
+  rows.push(['Độ bao phủ bằng chứng',pct(r.coverage)]);
+  if(!legacy&&!blocked&&!complete&&validPoints(r.score_bounds?.min)&&validPoints(r.score_bounds?.max)&&r.score_bounds.min<=r.score_bounds.max)
+    rows.push(['Khoảng điểm theo phần chưa biết',number.format(r.score_bounds.min)+' – '+number.format(r.score_bounds.max)]);
+  stats(parent,rows);
+  if(compact)parent.append(element('p','Độ bao phủ là tỷ trọng tiêu chí có bằng chứng, không phải tỷ lệ dữ liệu đúng.','muted'));
+  if(legacy)parent.append(element('p','Kết quả cũ chỉ để tham khảo. Xử lý lại dữ liệu để dùng mô hình bằng chứng mới và sửa khai báo.','muted'));
+  else if(conditional)parent.append(element('p','Điểm theo phép đo và khai báo, chưa được xác minh độc lập.','muted'));
+  else if(!direct&&!blocked)parent.append(element('p','Điểm tạm thời chỉ trên phần đã đánh giá, có thể gồm khai báo chưa xác minh. Phần chưa biết không bị chấm 0; khoảng điểm là giới hạn lý thuyết.','muted'));
+  if(blocked){
+    parent.append(element('p',scoringStatuses[r.status]||'Bị chặn','error'));
+    for(const blocker of r.blockers||[])parent.append(element('p',blocker.description||blocker.suggested_action||'Có điều kiện chặn.','error'));
+  }
+  if(cov&&['direct','conditional','attested','user','unknown'].every(k=>validPoints(cov[k]))){
+    const breakdown=details(parent,'Nguồn bằng chứng và độ bao phủ',!compact);
+    stats(breakdown,['direct','conditional','attested','user','unknown'].map(k=>[evidenceLabels[k],pct(cov[k])]));
+    breakdown.append(element('p','Đây là tỷ trọng các tiêu chí, không phải tỷ lệ dữ liệu đúng.','muted'));
+  }
+  if(!legacy&&r.missing_evidence?.length)parent.append(element('p',r.missing_evidence.length+' tiêu chí chưa có bằng chứng. Có thể bổ sung nếu biết.','muted'));
+}
 function renderTrustScore(parent, report, selected) {
-  const overall = report.trust_score_evaluation;
-  if (overall?.contract_version !== '2.0') {
-    parent.append(element('p', 'Xử lý lại dataset để tạo điểm tổng hợp từ metadata hai tầng.', 'muted'));
-    return;
-  }
-  const group = overall.groups.find(item => item.table_ids.includes(selected?.id));
-  const result = group?.final || selected?.trust_score_evaluation?.final || overall.final ||
-    overall.input_results?.[0]?.final;
-  if (!result) {
-    parent.append(element('p', 'Không có dữ liệu để công bố điểm cuối.', 'muted'));
-    return;
-  }
-  parent.append(element('h3', result.domain_name + (group ? ' · Nhóm dataset' : '')));
-  stats(parent, [['Điểm DTS cuối cùng', result.score == null ? 'Chưa công bố' : number.format(result.score) + ' / 100']]);
-  if (result.score != null && result.manual_assessment_count) {
-    parent.append(element('p', result.manual_assessment_count + ' tiêu chí do người dùng đánh giá bổ sung.', 'muted'));
-  }
-  if (result.score != null) renderScoreBreakdown(parent, result.dimensions);
-  if (result.score == null) {
-    let message = scoringStatuses[result.status] || result.status;
-    if (result.blockers.length) message += ' · ' + result.blockers[0].description;
-    else if (result.missing_evidence.length && result.status !== 'FAILED') {
-      message += ' · ' + result.missing_evidence.length + ' tiêu chí còn thiếu bằng chứng';
-    }
-    parent.append(element('p', message, 'muted'));
-  }
-  if (reviewDefinitions && ['general', 'healthcare', 'finance'].includes(result.domain) &&
-      !['BLOCKED', 'FAILED'].includes(result.status)) {
-    renderScoreReview(parent, report, result);
-  }
+  const item=selectedScore(report,selected);
+  if(!item){parent.append(element('p','Chưa có kết quả chấm điểm tương thích. Xử lý lại dữ liệu nếu cần.','muted'));return;}
+  const {result,group,legacy}=item;
+  parent.append(element('h3',result.domain_name+(group?' · Nhóm dataset':'')));
+  renderScoreSummary(parent,item);
+  if(result.dimensions?.length)renderScoreBreakdown(details(parent,'Xem điểm từng tiêu chí'),result.dimensions,legacy);
+  if(!legacy&&reviewDefinitions&&['general','healthcare','finance'].includes(result.domain)&&!scoreBlocked(result))
+    renderScoreReview(parent,report,result);
 }
 
-function renderScoreBreakdown(parent, dimensions) {
+function renderScoreBreakdown(parent, dimensions, legacy=false) {
   const weight = value => percentage.format(value / 100);
-  const score = value => value == null ? 'Không áp dụng' : number.format(value) + ' / 100';
+  const score=(value,state)=>value==null?(state==='NOT_APPLICABLE'?'Không áp dụng':'Chưa có bằng chứng'):pointText(value);
   parent.append(element('h3', 'Điểm từng tiêu chí'));
-  table(parent, ['Mã', 'Tiêu chí', 'Điểm tiêu chí', 'Trọng số áp dụng', 'Điểm đóng góp'],
-    dimensions.map(dim => [dim.criterion_id, dim.criterion_name, score(dim.score),
+  table(parent, ['Mã', 'Tiêu chí', legacy?'Điểm đã lưu':'Điểm phần đã đánh giá', 'Bao phủ', 'Trọng số áp dụng', 'Điểm đóng góp'],
+    dimensions.map(dim => [dim.criterion_id, dim.criterion_name, score(dim.score,dim.status),pct(dim.coverage),
       weight(dim.effective_weight), dim.supported_points]));
 
   const subsection = details(parent, 'Xem điểm các tiêu chí con');
@@ -453,9 +681,9 @@ function renderScoreBreakdown(parent, dimensions) {
     table(subsection, ['Tiêu chí con', 'Điểm', 'Trọng số áp dụng', 'Điểm đóng góp', 'Cách đánh giá'],
       dim.rules.map(rule => [
         reviewDefinitions?.[rule.rule_id]?.[0] ?? rule.metadata_name,
-        score(rule.score), weight(rule.effective_weight), rule.contribution,
-        rule.evidence_state === 'NOT_APPLICABLE' ? 'Không áp dụng' :
-          rule.score_basis === 'manual_assessment' ? 'Người dùng' : 'Từ metadata',
+        score(rule.score,rule.evidence_state), weight(rule.effective_weight), rule.contribution,
+        rule.evidence_state==='NOT_APPLICABLE'?'Không áp dụng':rule.evidence_state==='UNKNOWN'?'Chưa có bằng chứng':
+          evidenceLabels[rule.evidence_basis]||(rule.score_basis==='manual_assessment'?'Người dùng tự đánh giá':'Bằng chứng đã lưu'),
       ]));
   }
 }
@@ -465,15 +693,15 @@ function renderScoreReview(parent, report, result) {
     item => item.evidence_state === 'UNKNOWN' || item.score_basis === 'manual_assessment');
   if (!fields.length) return;
   const missing = result.missing_evidence.length;
-  const section = details(parent, missing ? 'Đánh giá tiêu chí còn thiếu' : 'Sửa đánh giá bổ sung', Boolean(missing));
+  const section=details(parent,missing?'Bổ sung tiêu chí còn thiếu (tùy chọn)':'Sửa đánh giá bổ sung (tùy chọn)');
   const form = element('form', undefined, 'general-review');
   const error = element('p', undefined, 'error');
   error.setAttribute('role', 'alert');
   error.hidden = true;
   const hasTextFields = fields.some(rule => Object.hasOwn(reviewTextFields, rule.rule_id));
   form.append(element('p', hasTextFields
-    ? 'Ô nhập chữ có nội dung tính 1, để trống tính 0. Với các mục còn lại, chọn 0, 0,5 hoặc 1.'
-    : 'Chọn 0 nếu không đạt, 0,5 nếu đạt một phần hoặc 1 nếu đạt đầy đủ.', 'muted'));
+    ? 'Chỉ nhập điều thực sự biết; để trống nếu chưa rõ. Nội dung tự khai chưa được xác minh.'
+    : 'Chỉ chọn mức điểm khi biết. Để Chưa biết nếu không có căn cứ; đây là tự đánh giá.', 'muted'));
   for (const rule of fields) {
     const [name, definition] = reviewDefinitions[rule.rule_id] ||
       [rule.metadata_name, rule.explanation];
@@ -489,15 +717,14 @@ function renderScoreReview(parent, report, result) {
       control.maxLength = reviewTextLimit;
       control.value = rule.manual_text ?? '';
     } else {
-      control.required = true;
-      control.append(new Option('Chọn mức điểm', ''), new Option('0 · Không đạt', '0'),
+      control.append(new Option('Chưa biết / bỏ qua', ''), new Option('0 · Không đạt', '0'),
         new Option('0,5 · Đạt một phần', '0.5'), new Option('1 · Đạt đầy đủ', '1'));
       control.value = (rule.manual_value ?? '').toString();
     }
     label.append(copy, control);
     form.append(label);
   }
-  const submit = element('button', 'Tính điểm cuối', 'button');
+  const submit = element('button', 'Lưu thông tin bổ sung', 'button');
   submit.type = 'submit';
   form.append(submit, error);
   section.append(form);
@@ -505,8 +732,14 @@ function renderScoreReview(parent, report, result) {
     event.preventDefault();
     error.hidden = true;
     submit.disabled = true;
-    const choices = Object.fromEntries([...new FormData(form)].map(([key, value]) =>
-      [key, Object.hasOwn(reviewTextFields, key) ? value : Number(value)]));
+    const choices=Object.create(null);
+    for(const [key,value] of new FormData(form)){
+      const rule=fields.find(item=>item.rule_id===key);
+      if(value.trim()===''){
+        if(rule?.score_basis==='manual_assessment'||rule?.evidence_basis==='user')choices[key]=null;
+      }else choices[key]=Object.hasOwn(reviewTextFields,key)?value:Number(value);
+    }
+    if(!Object.keys(choices).length){error.textContent='Chưa có thông tin để bổ sung.';error.hidden=false;submit.disabled=false;return;}
     try {
       const updated = await post('/api/collections/' + report.collection_id + '/score-review', {
         headers: {'Content-Type': 'application/json'},
@@ -658,8 +891,6 @@ async function run() {
       if (live.report) {
         earlyJob = null;
         current = live.report;
-        const firstScore = current.tables?.[0]?.trust_score_evaluation?.final;
-        if (firstScore?.missing_evidence.length && !['BLOCKED', 'FAILED'].includes(firstScore.status)) selectedTab = 'trust';
         renderResult();
         break;
       }

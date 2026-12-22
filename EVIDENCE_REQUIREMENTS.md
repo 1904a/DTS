@@ -1,6 +1,6 @@
 # Bằng chứng và data contract
 
-Sau khi xử lý dữ liệu, mở **Data Trust Score** để đánh giá bổ sung các tiêu chí còn thiếu của General, Y tế hoặc Tài chính. Mỗi tiêu chí có định nghĩa ngắn và ba mức 0, 0,5 hoặc 1. Ba trường General **Chủ sở hữu**, **Nguồn đầu vào** và **Giấy phép sử dụng** nhận văn bản. Trường có nội dung tính 1, trường để trống hoặc chỉ có khoảng trắng tính 0. Mức đã chọn tương ứng 0, 50 hoặc 100 điểm tiêu chí trước khi nhân trọng số. Người dùng hoàn tất các mục chọn điểm rồi bấm **Tính điểm cuối**.
+Sau khi xử lý dữ liệu, mở **Data Trust Score** để đánh giá bổ sung các tiêu chí còn thiếu của General, Y tế hoặc Tài chính. Mỗi tiêu chí có định nghĩa ngắn và ba mức 0, 0,5 hoặc 1, hoặc để chưa biết. Ba trường General **Chủ sở hữu**, **Nguồn đầu vào** và **Giấy phép sử dụng** nhận văn bản. Nội dung do người dùng cung cấp ghi nhận mức 1 theo quy ước có nội dung, chưa xác minh; văn bản trống hoặc chỉ có khoảng trắng vẫn chưa biết, không phải mức 0. Mức số đã chọn tương ứng 0, 50 hoặc 100 điểm tiêu chí trước khi nhân trọng số. Không bắt buộc điền hết; chỉ lưu những mục đã biết. Có thể xóa lựa chọn tự đánh giá để trả về chưa biết. Điểm từ tự đánh giá là giả định của người dùng, không phải kiểm chứng độc lập. Hệ thống không công bố tổng trực tiếp nếu còn căn cứ có điều kiện hoặc khai báo; tổng theo giả định chỉ có khi toàn bộ tiêu chí áp dụng có kết luận và không bị chặn. Hồ sơ cũ 2.0 được giữ nguyên; xử lý lại dữ liệu để dùng hợp đồng 2.1.
 
 Hệ thống lưu riêng phiên bản có đánh giá bổ sung và ghi nguồn điểm là đánh giá của người dùng. Điểm được tính tự động từ metadata giữ nguyên. Nếu có lỗi chặn, quy tắc công bố điểm cuối vẫn áp dụng.
 
@@ -29,7 +29,7 @@ Quy tắc số chữ số thập phân đo cách biểu diễn ở Bronze. Kiể
 | metadata | Mô tả, tài liệu, giấy phép và các giá trị khai báo |
 | complete_metadata | Danh sách trường đã kiểm tra trong phạm vi hồ sơ đầy đủ |
 | column_metadata | Theo tên cột chuẩn hóa, hỗ trợ title, description, example, rdfType |
-| verified_evidence | Mỗi bằng chứng chứa verified, reference và value |
+| verified_evidence | Mỗi bằng chứng chứa verified, reference và value (khai báo về việc xác minh, không tự kiểm chứng tham chiếu) |
 | confirmed | Xác nhận hợp đồng do quản trị viên cung cấp |
 | require_source_integrity | Yêu cầu chặn khi checksum nguồn đã xác minh không khớp |
 | contract.expected_row_count | Số dòng kỳ vọng xác nhận |

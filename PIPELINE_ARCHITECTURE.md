@@ -24,5 +24,5 @@ flowchart LR
 
 Từng bảng có ID dòng `__dts_row_id`. Quarantine giữ bản ghi nguồn, lý do và danh sách quy tắc. Pipeline đối chiếu số dòng và tập ID của Bronze với hợp Silver và Quarantine. SQLite lưu lượt chạy và đường dẫn đầu ra. Cache kiểm tra SHA-256, phiên bản và fingerprint cấu hình trước khi tái sử dụng kết quả hoàn chỉnh. Mỗi lần chạy mới có ID riêng.
 
-Dashboard truy cập cùng API Python. Lượt chạy thất bại lưu trạng thái và nguyên nhân. Workspace hiện thiếu mô-đun tính DTS.
+Dashboard truy cập cùng API Python. Lượt chạy thất bại lưu trạng thái và nguyên nhân. Giai đoạn tính DTS đọc metadata Bronze/Silver, áp dụng chính sách theo lĩnh vực, lưu kết quả chấm, bằng chứng và lịch sử. Điểm tổng không đồng nghĩa chứng nhận chất lượng hay quyền sử dụng độc lập.
 

@@ -35,6 +35,7 @@ from .storage import (OUTPUTS, ROOT, analytical_db, canonical, copy_result, data
                       file_hash, fingerprint, read_config, scan, sql_name, store_bronze,
                       timestamp, write_json)
 from .transformation import compare, differences
+from .usage_recommendations import build_usage_catalog
 
 
 def preview(path):
@@ -180,6 +181,8 @@ def process_dataset(file_path, config_path=None, *, root=None, progress=None, so
         cached_result = valid_cache(root, cached["report_path"])
         if cached_result:
             step("Dùng kết quả đã lưu", 100)
+            if "usage_recommendations" not in cached_result:
+                cached_result["usage_recommendations"] = build_usage_catalog(cached_result, root)
             result = cached_import(root, cached_result, files, collection_id, started)
             record_score_history(root, result)
             return result
@@ -374,6 +377,7 @@ def process_dataset(file_path, config_path=None, *, root=None, progress=None, so
         overall = report["trust_score_evaluation"].get("final", {}).get("score")
         report["data_trust_score"] = profiling.metric(overall)
         report["status"] = "PARTIAL_SUCCESS" if errors else "SUCCESS"
+        report["usage_recommendations"] = build_usage_catalog(report, root)
         report["finished_at"] = timestamp()
         report["duration_seconds"] = round(time.perf_counter() - start, 3)
         report["rss_sample_peak_bytes"] = peak_rss
@@ -424,6 +428,7 @@ def process_dataset(file_path, config_path=None, *, root=None, progress=None, so
         write_json(score_path, report["trust_score_evaluation"])
         report["exports"] = {"trust_score": artifact(score_path)}
         report["data_trust_score"] = profiling.metric()
+        report["usage_recommendations"] = build_usage_catalog(report, root)
         stages.append({"name": "Xử lý thất bại", "percent": 100, "elapsed_seconds": report["duration_seconds"]})
         report_path = root / "reports/processing" / base / "report.json"
         report["report_path"] = report_path.relative_to(root).as_posix()

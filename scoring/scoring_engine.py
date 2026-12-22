@@ -4,9 +4,9 @@ from collections import Counter, defaultdict
 from math import fsum
 
 from . import rule_engine
-from .metadata_adapter import Evidence
+from .metadata_adapter import Evidence, record_basis, weakest_basis
 
-SCORE_CONTRACT_VERSION = "2.0"
+SCORE_CONTRACT_VERSION = "2.1"
 
 
 def blocker(code, table, description, count=None, column=None, evidence=None):
@@ -59,6 +59,15 @@ def evaluate(bundle, domain, records, ctx, blockers=()):
             **summarize(dimensions, blockers)}
 
 
+def evidence_coverage(rules, denominator=100):
+    tiers = {key: 0.0 for key in ("direct", "conditional", "attested", "user", "unknown")}
+    if denominator:
+        for key in tiers:
+            tiers[key] = 100 * fsum(rule["effective_weight"] for rule in rules
+                                   if rule["evidence_basis"] == key) / denominator
+    return tiers
+
+
 def summarize(dimensions, blockers):
     rules = [rule for dim in dimensions for rule in dim["rules"]]
     applicable = [rule for rule in rules if rule["evidence_state"] != "NOT_APPLICABLE"]
@@ -67,23 +76,30 @@ def summarize(dimensions, blockers):
         weight = 100 * rule["original_weight"] / applicable_weight if (
             applicable_weight and rule["evidence_state"] != "NOT_APPLICABLE") else 0.0
         rule["effective_weight"] = weight
-        rule["contribution"] = None if rule["score"] is None else weight * rule["score"] / 100
+        rule["contribution"] = None if rule["evidence_state"] != "ASSESSED" else weight * rule["score"] / 100
         rule["lost_points"] = None if rule["contribution"] is None else weight - rule["contribution"]
     for dim in dimensions:
         assessed = [rule for rule in dim["rules"] if rule["evidence_state"] == "ASSESSED"]
         effective = fsum(rule["effective_weight"] for rule in dim["rules"])
         contribution = fsum(rule["contribution"] for rule in assessed)
+        assessed_weight = fsum(rule["effective_weight"] for rule in assessed)
+        dim_complete = bool(assessed) and not any(rule["evidence_state"] == "UNKNOWN" for rule in dim["rules"])
+        dim_direct = all(rule["evidence_basis"] == "direct" for rule in assessed)
         dim.update(effective_weight=effective, supported_points=contribution,
-                   score=100 * contribution / effective if assessed else None,
-                   coverage=100 * fsum(rule["effective_weight"] for rule in assessed) / effective if effective else 0,
-                   status=("NOT_APPLICABLE" if not effective else "ASSESSED"
-                           if all(rule["evidence_state"] != "UNKNOWN" for rule in dim["rules"]) else "PROVISIONAL"
-                           if assessed else "INSUFFICIENT_EVIDENCE"))
+                   score=100 * contribution / assessed_weight if assessed_weight else None,
+                   assessed_score=100 * contribution / assessed_weight if assessed_weight else None,
+                   coverage=100 * assessed_weight / effective if effective else 0,
+                   evidence_coverage=evidence_coverage(dim["rules"], effective),
+                   status=("NOT_APPLICABLE" if not effective else
+                           ("ASSESSED" if dim_direct else "CONDITIONAL") if dim_complete else
+                           "PROVISIONAL" if assessed else "INSUFFICIENT_EVIDENCE"))
     assessed = [rule for rule in applicable if rule["evidence_state"] == "ASSESSED"]
     coverage = min(100, fsum(rule["effective_weight"] for rule in assessed))
     supported = min(100, fsum(rule["contribution"] for rule in assessed))
     complete = bool(assessed) and len(assessed) == len(applicable)
-    status = "BLOCKED" if blockers else "ASSESSED" if complete else "PROVISIONAL" if assessed else "INSUFFICIENT_EVIDENCE"
+    direct_complete = complete and all(rule["evidence_basis"] == "direct" for rule in assessed)
+    status = ("BLOCKED" if blockers else ("ASSESSED" if direct_complete else "CONDITIONAL") if complete
+              else "PROVISIONAL" if assessed else "INSUFFICIENT_EVIDENCE")
     missing = [{"rule_id": item["rule_id"], "metadata_name": item["metadata_name"],
                 "metadata_required": item["metadata_required"], "weight": item["effective_weight"],
                 "reason": item["explanation"]} for item in applicable if item["evidence_state"] == "UNKNOWN"]
@@ -101,8 +117,10 @@ def summarize(dimensions, blockers):
         {"rule_id": item["rule_id"], "task": "Bổ sung " + ", ".join(item["metadata_required"]),
          "potential_points": item["weight"], "severity": "EVIDENCE"} for item in missing
     ], key=lambda item: -item["potential_points"]))
-    return {"status": status, "score": supported if complete and not blockers else None,
-            "final_trust_score": supported if complete and not blockers else None, "supported_points": supported,
+    return {"status": status, "score": supported if direct_complete and not blockers else None,
+            "final_trust_score": supported if direct_complete and not blockers else None,
+            "conditional_score": supported if complete and not direct_complete and not blockers else None,
+            "evidence_coverage": evidence_coverage(applicable), "supported_points": supported,
             "coverage": coverage, "assessed_score": 100 * supported / coverage if coverage else None,
             "score_bounds": {"min": supported, "max": min(100, supported + (100 - coverage))},
             "dimensions": dimensions, "missing_evidence": missing, "blockers": list(blockers),
@@ -153,16 +171,17 @@ def group_records(members, scope):
         if any(item.get("evidence_state") != "AVAILABLE" for item in active):
             continue
         measured = [item["normalized_value"] for item in active]
+        basis = weakest_basis(record_basis(item) for item in active)
         if all(isinstance(value, dict) and {"numerator", "denominator"} <= value.keys() for value in measured):
             evidence.count(key, fsum(value["numerator"] for value in measured),
-                           fsum(value["denominator"] for value in measured), source="confirmed_group.sum_of_counts")
+                           fsum(value["denominator"] for value in measured), source="confirmed_group.sum_of_counts", basis=basis)
         elif all(isinstance(value, dict) and {"expected", "actual"} <= value.keys() for value in measured):
             evidence.put(key, {name: sum(value[name] for value in measured) for name in ("actual", "expected")},
-                         source="confirmed_group.sum_of_counts")
+                         source="confirmed_group.sum_of_counts", basis=basis)
         elif all(value == measured[0] for value in measured):
-            evidence.put(key, measured[0], source="confirmed_group.consistent_evidence")
+            evidence.put(key, measured[0], source="confirmed_group.consistent_evidence", basis=basis)
         elif all(type(value) is bool for value in measured):
-            evidence.put(key, all(measured), source="confirmed_group.all")
+            evidence.put(key, all(measured), source="confirmed_group.all", basis=basis)
     return evidence.records
 
 
@@ -198,7 +217,7 @@ def collection(tables, relationships, bundle, collection_id, unreadable=0):
         records = group_records(members, scope)
         final = evaluate(bundle, domain, records, ctx, blockers)
         if any(result["status"] == "FAILED" for result in finals):
-            final.update(status="FAILED", score=None, final_trust_score=None)
+            final.update(status="FAILED", score=None, final_trust_score=None, conditional_score=None)
         group = {"id": scope, "table_ids": sorted(ids), "final": final, "_scoring_records": {"final": records}}
         groups.append(group)
     status = Counter(table["trust_score_evaluation"]["final"]["status"] for table in tables)

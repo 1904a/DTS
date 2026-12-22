@@ -243,6 +243,6 @@ def score_table(db, table, bronze, silver, config, bundle, report, lineage, tran
                 (("bronze", raw_blockers), ("silver", clean_blockers)) for item in findings]
     final = evaluate(bundle, classification["selected_policy"], records, ctx, blockers)
     if raw_error or clean_error:
-        final.update(status="FAILED", score=None, final_trust_score=None)
+        final.update(status="FAILED", score=None, final_trust_score=None, conditional_score=None)
         final["warnings"].extend(error for error in (raw_error, clean_error) if error)
     return {"final": final}, {"final": records, "bronze": raw, "silver": clean}

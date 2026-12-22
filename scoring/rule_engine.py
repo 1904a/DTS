@@ -1,6 +1,7 @@
 """Deterministic scoring methods and one result schema for all rules."""
 
 from math import isfinite
+from .metadata_adapter import record_basis, weakest_basis
 import re
 
 def numeric(value):
@@ -110,14 +111,11 @@ def evaluate(rule, records, settings, original_weight):
         eligible = state == "AVAILABLE" and all(records.get(key, {}).get("evidence_state") == "AVAILABLE"
                                                for key in rule["metadata_required"])
         if eligible and (value is not None or evidence.get("verified_absence")):
-            score = 0 if evidence.get("verified_absence") and rule["method"] == "presence" else (
+            score = 0 if evidence.get("verified_absence") and rule["method"] in {"presence", "evidence_based"} else (
                 method(value, rule, settings) if value is not None else None)
         if score is None:
             state = "UNKNOWN"
             reason = evidence.get("reason") or f"Thiếu bằng chứng hợp lệ cho {name}."
-            if rule.get("missing_evidence_behavior") == "zero":
-                score = 0
-                reason = f"{name} được tính 0 điểm theo chính sách vì chưa có hồ sơ xác minh hợp lệ."
         else:
             state = "ASSESSED"
             score = max(rule["score_min"], min(rule["score_max"], score))
@@ -135,12 +133,15 @@ def evaluate(rule, records, settings, original_weight):
         recommendation = f"Bổ sung bằng chứng {name} trong phạm vi áp dụng."
     elif state == "ASSESSED" and score < 100:
         recommendation = f"Kiểm tra và xử lý các trường hợp vi phạm {name}."
+    basis = (weakest_basis(record_basis(records[key]) for key in rule["metadata_required"])
+             if state == "ASSESSED" else "not_applicable" if state == "NOT_APPLICABLE" else "unknown")
+    if state == "ASSESSED" and rule["automation"] == "EXTERNAL" and basis == "direct":
+        basis = "attested"
     return {"rule_id": rule["rule_id"], "rule_version": rule["version"], "metadata_name": rule["name"],
             "metadata_required": rule["metadata_required"], "metadata_value": value, "expected_value": expected,
             "formula": formula, "original_weight": original_weight, "score": score, "evidence_state": state,
             "evidence_source": evidence.get("source"), "evidence_layer": evidence.get("selected_layer"),
-            "affected_count": affected,
+            "affected_count": affected, "evidence_basis": basis,
             "score_basis": ("user_declaration" if evidence.get("source") == "user_form" else "evidence")
-            if state == "ASSESSED" else "policy_zero"
-            if state == "UNKNOWN" and score == 0 else None,
+            if state == "ASSESSED" else None,
             "explanation": reason, "recommendation": recommendation, "automation": rule["automation"]}

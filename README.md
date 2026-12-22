@@ -1,6 +1,16 @@
-# DTS · Pipeline dữ liệu cục bộ
+# DTS · Pipeline dữ liệu và đánh giá độ tin cậy
 
-DTS đọc dữ liệu bảng, giữ nguyên tệp nguồn trong Bronze, kiểm tra chất lượng và tạo Silver ở định dạng Parquet nén ZSTD. Dashboard chạy trên Windows tại địa chỉ loopback. Các lệnh dưới đây chạy từ thư mục gốc của repo.
+DTS tiếp nhận dữ liệu bảng, giữ nguyên nguồn trong Bronze, kiểm tra và chuẩn hóa thành Silver Parquet nén ZSTD, lưu sự kiện kiểm tra, Quarantine và lineage. Dashboard chạy cục bộ ở địa chỉ loopback; không cần Docker hay tài khoản cloud.
+
+## Bắt đầu nhanh trên Windows
+
+1. Cài Python 3.12 nếu chưa có, giải nén toàn bộ gói nguồn vào một thư mục riêng.
+2. Mở `RUN-DTS.cmd` (lần đầu cần Internet để cài đúng thư viện).
+3. Khi terminal báo dashboard sẵn sàng, mở [http://127.0.0.1:8765](http://127.0.0.1:8765).
+4. Chọn dữ liệu và lĩnh vực, chạy xử lý. Xem kết quả, chọn bảng và mở Data Trust Score.
+5. Tải Silver Parquet hoặc báo cáo khi cần. Không xóa thư mục dữ liệu, metadata, database nếu muốn giữ lịch sử.
+
+Nếu cổng 8765 đã bận, dùng hướng dẫn chạy thủ công bên dưới với `--port 8766`.
 
 Dashboard hỗ trợ nhập nhiều tệp, xem metadata, xuất kết quả và tính Data Trust Score cho General, Y tế và Tài chính. Xem [quy trình nhập dữ liệu](REAL_DATA_IMPORT.md) và [hướng dẫn bằng chứng và rule](EVIDENCE_REQUIREMENTS.md).
 
@@ -32,6 +42,13 @@ Xem nhanh năm dòng từ một tệp bằng lệnh có sẵn. Với Excel, thê
 ```
 
 Hàm Python `pipeline.orchestrator.process_dataset(file_path, config_path=None)` nhận đường dẫn hoặc danh sách đường dẫn. Có thể dùng `--root` trên CLI để lưu kết quả và SQLite ở một thư mục khác.
+
+## Bản cải tiến
+
+- **Trust Score:** còn tiêu chí chưa biết vẫn thấy điểm trên phần đã đánh giá, độ bao phủ và khoảng điểm. Điểm có điều kiện không được gọi là xác minh độc lập; khai báo là tùy chọn. Kết quả cũ được giữ để tham khảo, cần xử lý lại để có hợp đồng điểm 2.1.
+- **Đề xuất:** dashboard tổng hợp các nhóm mục đích có bằng chứng, chi tiết theo bảng Silver đang xem.
+- **Khóa ghép:** mở Schema, chọn nhiều cột để kiểm tra khóa chính, hoặc chọn các cặp cột để kiểm tra khóa ngoại. Phép đo không tự thay đổi điểm. Nếu xác nhận khóa nghiệp vụ, xem cấu hình để áp dụng vào lượt mới theo [KEY_CHECKS.md](KEY_CHECKS.md).
+- **Thực nghiệm:** [kết quả đo và cách diễn giải](experiments/FINAL_RESULTS.md), [mã tái lập](experiments/README.md). Dữ liệu gốc không nằm trong gói mã nguồn.
 
 ## Đầu ra
 
