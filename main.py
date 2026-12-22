@@ -34,8 +34,9 @@ def main(argv=None):
         from pipeline.storage import ROOT
 
         parser.add_argument("--port", type=int, default=8765)
+        parser.add_argument("--host", default="127.0.0.1", help="Interface to bind (default: 127.0.0.1)")
         args = parser.parse_args(arguments)
-        serve(args.port, args.root or ROOT, args.config)
+        serve(args.port, args.root or ROOT, args.config, args.host)
         return 0
     from pipeline.orchestrator import process_dataset
     from scoring.policy_loader import DOMAIN_NAMES
